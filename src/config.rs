@@ -53,7 +53,7 @@ pub const DEFAULT_CONFIG_FILE: &str = r#"# KeyFlip settings
 
 # Modifiers: Ctrl, Alt, Shift, Win. Key: A-Z, 0-9, F1-F24, Space, Pause, Insert,
 # Home, End, PageUp, PageDown, Up, Down, Left, Right, Tab, Enter, ...
-hotkey = "Ctrl+Alt+Space"
+hotkey = "Win+Alt+Space"
 
 # What to fix when nothing is selected: "last_word" or "nothing".
 no_selection = "last_word"

@@ -20,7 +20,7 @@ const VK_RWIN: u16 = 0x5C;
 /// The id passed to `RegisterHotKey`.
 pub const HOTKEY_ID: i32 = 1;
 
-pub const DEFAULT_HOTKEY: &str = "Ctrl+Alt+Space";
+pub const DEFAULT_HOTKEY: &str = "Win+Alt+Space";
 
 /// A parsed hotkey: `MOD_*` flags plus a virtual-key code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,14 +66,14 @@ impl Hotkey {
         Ok(Hotkey { modifiers, vk })
     }
 
-    /// Normalised display form, e.g. `"Ctrl+Alt+Space"`.
+    /// Normalised display form, e.g. `"Win+Alt+Space"`.
     pub fn display(&self) -> String {
         let mut parts: Vec<String> = Vec::new();
         for (flag, name) in [
+            (MOD_WIN, "Win"),
             (MOD_CONTROL, "Ctrl"),
             (MOD_ALT, "Alt"),
             (MOD_SHIFT, "Shift"),
-            (MOD_WIN, "Win"),
         ] {
             if self.modifiers & flag != 0 {
                 parts.push(name.to_string());
@@ -221,14 +221,15 @@ mod tests {
     #[test]
     fn parses_default() {
         let hk = Hotkey::parse(DEFAULT_HOTKEY).unwrap();
-        assert_eq!(hk.modifiers, MOD_CONTROL | MOD_ALT);
+        assert_eq!(hk.modifiers, MOD_WIN | MOD_ALT);
         assert_eq!(hk.vk, 0x20);
-        assert_eq!(hk.display(), "Ctrl+Alt+Space");
+        assert_eq!(hk.display(), "Win+Alt+Space");
+        assert_eq!(Hotkey::parse("Ctrl+Alt+Space").unwrap().display(), "Ctrl+Alt+Space");
     }
 
     #[test]
     fn parses_variants() {
-        assert_eq!(Hotkey::parse("win + shift + f").unwrap().display(), "Shift+Win+F");
+        assert_eq!(Hotkey::parse("win + shift + f").unwrap().display(), "Win+Shift+F");
         assert_eq!(Hotkey::parse("F9").unwrap().vk, 0x78);
         assert_eq!(Hotkey::parse("Ctrl+F24").unwrap().vk, 0x87);
         assert_eq!(Hotkey::parse("alt+pause").unwrap().display(), "Alt+Pause");

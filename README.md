@@ -4,7 +4,7 @@
 
 You type `sghl o,fd` because the layout was still on English, when you meant `سلام خوبی`.
 Or you type `اثممخ` when you meant `hello`. Select the text (or don't select anything) and
-press **Ctrl+Alt+Space**: KeyFlip replaces it with what you meant and switches the window's
+press **Win+Alt+Space**: KeyFlip replaces it with what you meant and switches the window's
 keyboard layout to the right language so you can keep typing.
 
 ![KeyFlip demo](docs/demo.gif) <!-- TODO: record a demo GIF -->
@@ -35,8 +35,8 @@ nothing — only one instance runs at a time.
 
 | You have… | Do this | Result |
 |---|---|---|
-| Selected text typed in the wrong layout | Press **Ctrl+Alt+Space** | The selection is converted and the layout switches |
-| Just typed a wrong word (nothing selected) | Press **Ctrl+Alt+Space** | The word before the cursor is converted |
+| Selected text typed in the wrong layout | Press **Win+Alt+Space** | The selection is converted and the layout switches |
+| Just typed a wrong word (nothing selected) | Press **Win+Alt+Space** | The word before the cursor is converted |
 
 The direction is detected automatically: mostly Latin letters → converted to Persian, mostly
 Persian letters → converted to English. Spaces, line breaks, digits, emoji and anything else
@@ -64,7 +64,7 @@ They are re-read every time you open the tray menu. If the file is broken, KeyFl
 running with the defaults and writes the error to the log.
 
 ```toml
-hotkey = "Ctrl+Alt+Space"       # modifiers: Ctrl, Alt, Shift, Win; key: A-Z, 0-9, F1-F24, Space, Pause, ...
+hotkey = "Win+Alt+Space"       # modifiers: Ctrl, Alt, Shift, Win; key: A-Z, 0-9, F1-F24, Space, Pause, ...
 no_selection = "last_word"      # "last_word" or "nothing"
 switch_layout = true            # switch the window's layout after converting
 disable_in_fullscreen = true    # don't grab the hotkey while a fullscreen app/game is in front
@@ -81,8 +81,7 @@ active hotkey.
 
 If another program already uses the combination, KeyFlip shows **one** notification asking you
 to pick another hotkey — that is the only notification it ever shows. (Some launchers and
-quick-entry windows use Ctrl+Alt+Space; if you see that notification, choose a different
-combination.)
+quick-entry windows use Ctrl+Alt+Space, which is why KeyFlip defaults to Win+Alt+Space.)
 
 ## Game mode
 
@@ -206,7 +205,7 @@ Source layout: `src/convert.rs` (pure conversion + tests), `flip.rs` (the hotkey
 
 **KeyFlip** متنی رو که با زبان اشتباه کیبورد تایپ کردی درست می‌کنه. مثلاً اگه به‌جای
 «سلام خوبی» نوشتی `sghl o,fd`، متن رو انتخاب کن (یا هیچی انتخاب نکن تا فقط کلمه‌ی آخر درست
-بشه) و **Ctrl+Alt+Space** رو بزن. متن درست می‌شه و زبان کیبورد همون پنجره هم عوض می‌شه.
+بشه) و **Win+Alt+Space** رو بزن. متن درست می‌شه و زبان کیبورد همون پنجره هم عوض می‌شه.
 
 - فقط یه فایل `exe` کوچیک، بدون نصب. با ویندوز خودش اجرا می‌شه و فقط یه آیکون کنار ساعت داره.
 - موقع بیکاری تقریباً هیچ CPU و رمی مصرف نمی‌کنه.
