@@ -1,0 +1,7 @@
+# Only used with the GNU toolchain (x86_64-pc-windows-gnu). The `windows`
+# crate imports DLL functions with raw-dylib; linking those import libraries
+# works reliably with LLVM's lld, not with the bundled GNU ld.
+# MSVC builds (the default rustup toolchain on Windows) ignore this section.
+[target.x86_64-pc-windows-gnu]
+linker = "rust-lld"
+rustflags = ["-C", "linker-flavor=ld.lld"]
