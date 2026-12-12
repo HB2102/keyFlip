@@ -11,6 +11,7 @@ mod clipboard;
 mod config;
 mod convert;
 mod flip;
+mod gamemode;
 mod hotkey;
 mod input;
 mod layouts;
@@ -28,13 +29,15 @@ use windows::Win32::UI::HiDpi::{
 };
 use windows::Win32::UI::Shell::{AssocQueryStringW, ShellExecuteW, ASSOCF_NONE, ASSOCSTR_EXECUTABLE};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, MessageBoxW,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetForegroundWindow,
+    GetMessageW, MessageBoxW,
     PostQuitMessage, RegisterClassW, RegisterWindowMessageW, TranslateMessage, MB_ICONINFORMATION,
     MB_OK, MSG, SW_SHOWNORMAL, WM_CONTEXTMENU, WM_DESTROY, WM_HOTKEY,
     WM_LBUTTONUP, WM_RBUTTONUP, WM_SETTINGCHANGE, WNDCLASSW, WS_EX_TOOLWINDOW, WS_OVERLAPPED,
 };
 
 use config::Config;
+use gamemode::{ForegroundHook, WM_FOREGROUND_CHANGED};
 use hotkey::Hotkey;
 use layouts::Layouts;
 use tray::{Command, Tray, WM_TRAY};
@@ -51,6 +54,9 @@ struct App {
     registered: bool,
     /// Paused from the tray menu.
     paused: bool,
+    /// Released because a fullscreen/excluded app is in front (game mode).
+    suspended: bool,
+    _hook: Option<ForegroundHook>,
     /// The "hotkey in use" balloon has been shown (only ever once).
     warned: bool,
 }
@@ -58,7 +64,7 @@ struct App {
 impl App {
     /// Registers or unregisters the hotkey to match the current state.
     fn sync_hotkey(&mut self) {
-        let want = !self.paused;
+        let want = !self.paused && !self.suspended;
         if want && !self.registered {
             self.registered = hotkey::register(self.hwnd, &self.hotkey);
             if !self.registered {
@@ -85,6 +91,8 @@ impl App {
     fn tooltip(&self) -> String {
         if self.paused {
             format!("{APP_NAME} \u{2014} Paused")
+        } else if self.suspended {
+            format!("{APP_NAME} \u{2014} {} (off while a fullscreen app is in front)", self.hotkey.display())
         } else {
             format!("{APP_NAME} \u{2014} {}", self.hotkey.display())
         }
@@ -118,7 +126,30 @@ impl App {
         self.sync_hotkey();
     }
 
+    /// Game mode: decides whether the hotkey may stay registered while
+    /// `window` is in front.
+    fn on_foreground(&mut self, window: HWND) {
+        let reason = gamemode::reason_to_yield(window, &self.config);
+        let suspend = reason.is_some();
+        if suspend != self.suspended {
+            match &reason {
+                Some(r) => log!("game mode: hotkey released ({r})"),
+                None => log!("game mode: hotkey active again"),
+            }
+            self.suspended = suspend;
+            self.sync_hotkey();
+        }
+    }
+
     fn run_hotkey(&mut self) {
+        // A window can become fullscreen without a foreground change. If that
+        // happened, give the swallowed key back to it and step aside.
+        let fg = unsafe { GetForegroundWindow() };
+        if gamemode::reason_to_yield(fg, &self.config).is_some() {
+            self.on_foreground(fg);
+            input::send_key_down(self.hotkey.vk);
+            return;
+        }
         let ctx = flip::Context {
             hwnd: self.hwnd,
             hotkey: &self.hotkey,
@@ -258,6 +289,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             with_app(|app| app.run_hotkey());
             LRESULT(0)
         }
+        WM_FOREGROUND_CHANGED => {
+            with_app(|app| app.on_foreground(HWND(lparam.0 as *mut _)));
+            LRESULT(0)
+        }
         WM_TRAY => {
             on_tray(hwnd, (lparam.0 & 0xFFFF) as u32);
             LRESULT(0)
@@ -371,8 +406,14 @@ fn main() {
         tray: Tray::new(hwnd),
         registered: false,
         paused: false,
+        suspended: false,
+        _hook: ForegroundHook::install(hwnd),
         warned: false,
     };
+    if app._hook.is_none() {
+        log!("cannot install the foreground hook; game mode is off");
+    }
+    app.suspended = gamemode::reason_to_yield(unsafe { GetForegroundWindow() }, &app.config).is_some();
     let tooltip = app.tooltip();
     app.tray.show(&tooltip, false);
     app.sync_hotkey();
