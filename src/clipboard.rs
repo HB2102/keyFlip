@@ -197,8 +197,10 @@ pub fn read_text(owner: HWND) -> Copied {
         };
         let Some(bytes) = read_global(handle) else { return Copied::NoText };
         let units: Vec<u16> = bytes
-            .chunks_exact(2)
-            .map(|c| u16::from_ne_bytes([c[0], c[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&c| u16::from_ne_bytes(c))
             .take_while(|&u| u != 0)
             .collect();
         Copied::Text(String::from_utf16_lossy(&units))
