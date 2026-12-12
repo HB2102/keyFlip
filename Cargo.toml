@@ -1,0 +1,19 @@
+[package]
+name = "keyflip"
+version = "0.1.0"
+edition = "2021"
+description = "Fixes text typed with the wrong keyboard layout (Persian <-> English) with one hotkey."
+license = "MIT"
+repository = "https://github.com/your-username/keyflip"
+readme = "README.md"
+keywords = ["keyboard", "persian", "farsi", "layout", "windows"]
+categories = ["text-processing"]
+
+[dependencies]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
