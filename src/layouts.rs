@@ -208,6 +208,17 @@ pub fn load(english_override: Option<&str>, persian_override: Option<&str>) -> L
 }
 
 impl Layouts {
+    /// One-line description for the About box.
+    pub fn summary(&self) -> String {
+        format!(
+            "English layout: {}\nPersian layout: {}\nMapping: {} ({} keys)",
+            self.english.as_ref().map_or("not installed", |l| l.klid.as_str()),
+            self.persian.as_ref().map_or("not installed", |l| l.klid.as_str()),
+            self.source,
+            self.mapping.len()
+        )
+    }
+
     /// The layout to switch to after converting in `dir`.
     pub fn target(&self, dir: Direction) -> Option<&Layout> {
         match dir {

@@ -1,8 +1,15 @@
 //! Settings (`%APPDATA%\KeyFlip\config.toml`).
+//!
+//! A missing file is created with defaults and comments. A broken file never
+//! stops the app: the error is logged and the defaults are used.
+
+use std::fs;
+use std::path::PathBuf;
 
 use serde::Deserialize;
 
 use crate::hotkey::DEFAULT_HOTKEY;
+use crate::log;
 
 /// What to do when the hotkey is pressed with nothing selected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -37,5 +44,126 @@ impl Default for Config {
             english_layout: None,
             persian_layout: None,
         }
+    }
+}
+
+/// Written on first run.
+pub const DEFAULT_CONFIG_FILE: &str = r#"# KeyFlip settings
+# Changes take effect when you open the tray menu or click "Reload settings & layouts".
+
+# Modifiers: Ctrl, Alt, Shift, Win. Key: A-Z, 0-9, F1-F24, Space, Pause, Insert,
+# Home, End, PageUp, PageDown, Up, Down, Left, Right, Tab, Enter, ...
+hotkey = "Ctrl+Alt+Space"
+
+# What to fix when nothing is selected: "last_word" or "nothing".
+no_selection = "last_word"
+
+# Switch the window's keyboard layout to the right language after converting.
+switch_layout = true
+
+# Don't grab the hotkey while a fullscreen app or game is in front.
+disable_in_fullscreen = true
+
+# Programs where the hotkey is never grabbed, e.g. ["valorant.exe", "cs2.exe"]
+excluded_apps = []
+
+# Optional: choose a specific layout when several are installed (KLID strings).
+# english_layout = "00000409"   # US
+# persian_layout = "00050429"   # Persian (Standard); "00000429" is the legacy Persian layout
+"#;
+
+/// `%APPDATA%\KeyFlip` (falls back to the exe's folder).
+pub fn dir() -> PathBuf {
+    if let Some(appdata) = std::env::var_os("APPDATA") {
+        return PathBuf::from(appdata).join("KeyFlip");
+    }
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+pub fn path() -> PathBuf {
+    dir().join("config.toml")
+}
+
+/// Parses a config file's text.
+pub fn parse(text: &str) -> Result<Config, String> {
+    toml::from_str(text).map_err(|e| e.to_string().trim().replace('\n', " | "))
+}
+
+pub struct Loaded {
+    pub config: Config,
+    /// True if the file did not exist and was just created (first run).
+    pub created: bool,
+}
+
+/// Loads the config, creating it with defaults if it doesn't exist.
+pub fn load() -> Loaded {
+    let path = path();
+    match fs::read_to_string(&path) {
+        Ok(text) => {
+            let text = text.strip_prefix('\u{FEFF}').unwrap_or(&text); // Notepad BOM
+            let config = parse(text).unwrap_or_else(|e| {
+                log!("config error, using defaults: {e}");
+                Config::default()
+            });
+            Loaded { config, created: false }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            let _ = fs::create_dir_all(dir());
+            let created = match fs::write(&path, DEFAULT_CONFIG_FILE) {
+                Ok(()) => {
+                    log!("created {}", path.display());
+                    true
+                }
+                Err(e) => {
+                    log!("cannot create {}: {e}", path.display());
+                    false
+                }
+            };
+            Loaded { config: Config::default(), created }
+        }
+        Err(e) => {
+            log!("cannot read {}: {e}; using defaults", path.display());
+            Loaded { config: Config::default(), created: false }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_file_matches_defaults() {
+        assert_eq!(parse(DEFAULT_CONFIG_FILE).unwrap(), Config::default());
+    }
+
+    #[test]
+    fn partial_file_uses_defaults_for_the_rest() {
+        let c = parse("hotkey = \"Win+F9\"\nexcluded_apps = [\"cs2.exe\"]").unwrap();
+        assert_eq!(c.hotkey, "Win+F9");
+        assert_eq!(c.excluded_apps, vec!["cs2.exe"]);
+        assert!(c.switch_layout);
+        assert_eq!(c.no_selection, NoSelection::LastWord);
+    }
+
+    #[test]
+    fn options_parse() {
+        let c = parse(
+            "no_selection = \"nothing\"\nswitch_layout = false\npersian_layout = \"00000429\"",
+        )
+        .unwrap();
+        assert_eq!(c.no_selection, NoSelection::Nothing);
+        assert!(!c.switch_layout);
+        assert_eq!(c.persian_layout.as_deref(), Some("00000429"));
+    }
+
+    #[test]
+    fn broken_files_are_errors() {
+        assert!(parse("hotkey = ").is_err());
+        assert!(parse("switch_layout = \"yes\"").is_err());
+        assert!(parse("no_selection = \"everything\"").is_err());
     }
 }

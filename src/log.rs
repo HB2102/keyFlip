@@ -20,10 +20,6 @@ pub fn init(path: PathBuf) {
     let _ = LOG_PATH.set(path);
 }
 
-pub fn path() -> Option<&'static PathBuf> {
-    LOG_PATH.get()
-}
-
 /// Appends one line. Failures are ignored: logging must never break the app.
 pub fn write(message: &str) {
     let Some(path) = LOG_PATH.get() else { return };

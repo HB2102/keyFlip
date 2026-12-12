@@ -20,15 +20,6 @@ pub enum Direction {
     FaToEn,
 }
 
-impl Direction {
-    pub fn reversed(self) -> Self {
-        match self {
-            Direction::EnToFa => Direction::FaToEn,
-            Direction::FaToEn => Direction::EnToFa,
-        }
-    }
-}
-
 /// Bidirectional per-key character mapping.
 #[derive(Clone, Debug, Default)]
 pub struct Mapping {
@@ -97,10 +88,6 @@ impl Mapping {
         self.en_to_fa.len()
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.en_to_fa.is_empty()
-    }
-
     /// The static US-English <-> Persian (Standard, ISIRI 9147) table.
     pub fn persian_standard() -> Self {
         Mapping::from_pairs(PERSIAN_STANDARD.iter().copied())
@@ -144,6 +131,7 @@ impl Mapping {
     }
 
     /// Iterates over the bidirectional `(english, persian)` pairs.
+    #[cfg(test)]
     pub fn pairs(&self) -> impl Iterator<Item = (char, char)> + '_ {
         self.en_to_fa.iter().map(|(&en, &fa)| (en, fa))
     }
