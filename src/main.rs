@@ -17,6 +17,7 @@ mod input;
 mod layouts;
 mod log;
 mod tray;
+mod wait;
 
 use std::cell::RefCell;
 
@@ -41,6 +42,7 @@ use gamemode::{ForegroundHook, WM_FOREGROUND_CHANGED};
 use hotkey::Hotkey;
 use layouts::Layouts;
 use tray::{Command, Tray, WM_TRAY};
+
 
 const APP_NAME: &str = "KeyFlip";
 
@@ -142,6 +144,7 @@ impl App {
     }
 
     fn run_hotkey(&mut self) {
+        trace!("WM_HOTKEY");
         // A window can become fullscreen without a foreground change. If that
         // happened, give the swallowed key back to it and step aside.
         let fg = unsafe { GetForegroundWindow() };

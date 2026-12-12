@@ -1,7 +1,6 @@
 //! Clipboard helpers: snapshot/restore of every copyable format, reading the
 //! copied selection, and writing text that stays out of clipboard history.
 
-use std::thread::sleep;
 use std::time::Duration;
 
 use windows::core::{w, PCWSTR};
@@ -48,7 +47,7 @@ impl Open {
             if unsafe { OpenClipboard(Some(owner)) }.is_ok() {
                 return Some(Open(()));
             }
-            sleep(Duration::from_millis(10));
+            crate::wait::sleep(Duration::from_millis(10));
         }
         None
     }
@@ -173,7 +172,9 @@ pub fn restore(owner: HWND, snapshot: &Snapshot) -> bool {
 
 /// Result of reading the clipboard after a simulated Ctrl+C.
 pub enum Copied {
-    /// No text format (yet).
+    /// Another app still holds the clipboard open.
+    Busy,
+    /// The clipboard has no text (e.g. it was just emptied).
     NoText,
     /// Text, but the app copied a whole line because nothing was selected
     /// (VS Code, Visual Studio, Scintilla editors do this).
@@ -183,7 +184,7 @@ pub enum Copied {
 
 /// Reads `CF_UNICODETEXT` from the clipboard.
 pub fn read_text(owner: HWND) -> Copied {
-    let Some(_open) = Open::new(owner) else { return Copied::NoText };
+    let Some(_open) = Open::new(owner) else { return Copied::Busy };
     unsafe {
         if IsClipboardFormatAvailable(CF_UNICODETEXT).is_err() {
             return Copied::NoText;

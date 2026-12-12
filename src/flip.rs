@@ -1,7 +1,6 @@
 //! The hotkey operation: copy the selection (or the last word), convert it,
 //! paste it back, switch the keyboard layout and restore the clipboard.
 
-use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND};
@@ -14,10 +13,11 @@ use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThre
 use crate::clipboard::{self, Copied};
 use crate::config::{Config, NoSelection};
 use crate::convert::choose_direction;
-use crate::hotkey::Hotkey;
-use crate::input::{self, VK_C, VK_HOME, VK_LEFT, VK_RIGHT, VK_SHIFT, VK_V};
+use crate::hotkey::{Hotkey, MOD_ALT, MOD_WIN};
+use crate::input::{self, VK_C, VK_HOME, VK_RIGHT, VK_SHIFT, VK_V};
 use crate::layouts::{self, Layouts};
-use crate::log;
+use crate::{log, trace};
+use crate::wait;
 
 /// How long the user may keep holding the hotkey before we give up.
 const RELEASE_TIMEOUT: Duration = Duration::from_millis(500);
@@ -50,9 +50,11 @@ pub fn run(ctx: &Context) {
     };
 
     let started = Instant::now();
+    trace!("hotkey: clipboard saved ({} formats)", snapshot.format_count());
     let result = flip(ctx, fg);
+    trace!("flip result {:?} after {} ms", result, started.elapsed().as_millis());
     if let Ok(true) = result {
-        sleep(PASTE_SETTLE);
+        wait::sleep(PASTE_SETTLE);
     }
     if let Err(e) = &result {
         log!("flip aborted: {e}");
@@ -68,44 +70,63 @@ pub fn run(ctx: &Context) {
     }
 }
 
+/// What is selected in the target app when we are about to paste.
+struct Selection {
+    /// The selected text.
+    text: String,
+    /// Byte length of a prefix of `text` that is pasted back unchanged.
+    keep: usize,
+    /// True if KeyFlip made the selection (no-selection mode). The text is then
+    /// always pasted back, even unchanged, so the caret returns to where it was.
+    ours: bool,
+}
+
 /// Returns `Ok(true)` when something was pasted.
 fn flip(ctx: &Context, fg: HWND) -> Result<bool, String> {
+    if ctx.hotkey.modifiers & (MOD_ALT | MOD_WIN) != 0 {
+        input::send_mask_key();
+    }
     if !input::wait_for_release(&ctx.hotkey.keys_to_release(), RELEASE_TIMEOUT) {
         return Err("hotkey keys still held down".into());
     }
 
-    let (text, selected_by_us) = match copy_selection(ctx.hwnd) {
-        Some(text) => (text, false),
+    trace!("keys released");
+    let selection = match copy_selection(ctx.hwnd) {
+        Some(text) => Selection { text, keep: 0, ours: false },
         None if ctx.config.no_selection == NoSelection::LastWord => {
             match select_last_word(ctx.hwnd)? {
-                Some(word) => (word, true),
+                Some(selection) => selection,
                 None => return Ok(false),
             }
         }
         None => return Ok(false),
     };
 
+    let (prefix, body) = selection.text.split_at(selection.keep);
     let mapping = &ctx.layouts.mapping;
-    let dir = choose_direction(mapping, &text, ctx.layouts.direction_hint(fg));
-    let converted = mapping.convert(&text, dir);
-    if converted == text {
-        if selected_by_us {
-            input::tap(VK_RIGHT);
-        }
-        return Ok(false);
+    let dir = choose_direction(mapping, body, ctx.layouts.direction_hint(fg));
+    let converted = mapping.convert(body, dir);
+    let changed = converted != body;
+    trace!(
+        "selection: {} chars (keep {} bytes, ours {}), {:?}, changed {}",
+        selection.text.chars().count(),
+        selection.keep,
+        selection.ours,
+        dir,
+        changed
+    );
+    if !changed && !selection.ours {
+        return Ok(false); // leave the user's selection alone
     }
 
-    if !clipboard::set_text_private(ctx.hwnd, &converted) {
-        if selected_by_us {
-            input::tap(VK_RIGHT);
-        }
+    if !clipboard::set_text_private(ctx.hwnd, &format!("{prefix}{converted}")) {
         return Err("could not write the converted text to the clipboard".into());
     }
     if !input::ctrl(VK_V) {
         return Err("SendInput(Ctrl+V) failed".into());
     }
 
-    if ctx.config.switch_layout {
+    if changed && ctx.config.switch_layout {
         if let Some(target) = ctx.layouts.target(dir) {
             if !layouts::switch_foreground(target.hkl) {
                 log!("could not switch the keyboard layout");
@@ -123,16 +144,29 @@ fn copy_selection(owner: HWND) -> Option<String> {
     }
     let start = Instant::now();
     while start.elapsed() < COPY_TIMEOUT {
-        sleep(Duration::from_millis(10));
+        wait::sleep(Duration::from_millis(10));
         if clipboard::sequence() == before {
             continue;
         }
-        match clipboard::read_text(owner) {
+        let copied = clipboard::read_text(owner);
+        trace!(
+            "copy after {} ms: {}",
+            start.elapsed().as_millis(),
+            match &copied {
+                Copied::Busy => "busy".to_string(),
+                Copied::NoText => "no text".to_string(),
+                Copied::EmptySelectionLine => "line copy (empty selection)".to_string(),
+                Copied::Text(t) => format!("{} chars", t.chars().count()),
+            }
+        );
+        match copied {
             Copied::Text(t) if !t.is_empty() => return Some(t),
-            Copied::Text(_) | Copied::EmptySelectionLine => return None,
-            Copied::NoText => {} // the app may still be writing; keep waiting
+            // Some apps empty the clipboard when copying an empty selection.
+            Copied::Text(_) | Copied::EmptySelectionLine | Copied::NoText => return None,
+            Copied::Busy => {} // the app is still writing; keep waiting
         }
     }
+    trace!("copy: nothing after {} ms", COPY_TIMEOUT.as_millis());
     None
 }
 
@@ -151,32 +185,50 @@ pub fn trailing_word(line: &str) -> Option<&str> {
     Some(&line[start..])
 }
 
-/// Selects the word before the cursor and returns it.
+/// Selects the word before the cursor (no-selection mode).
 ///
 /// `Ctrl+Shift+Left` is not used because editors treat `,` `;` `[` `'` as word
-/// boundaries, but on the Persian layout those keys are letters (`o,fd` is
-/// "خوبی"). Instead: select to the start of the line, copy it, collapse the
-/// selection, and select exactly the last word with Shift+Left. A final copy
-/// verifies that the selection matches.
-fn select_last_word(owner: HWND) -> Result<Option<String>, String> {
+/// boundaries, while on the Persian layout those keys are letters (`o,fd` is
+/// "خوبی"). Instead:
+///
+/// 1. `Shift+Home` selects from the cursor to the start of the line; copying
+///    it tells us exactly what is before the cursor.
+/// 2. `Shift+Right` x (length of the text before the last word) shrinks the
+///    selection to just the last word; a second copy verifies it.
+/// 3. If that didn't work (e.g. in right-to-left text, where arrow keys move
+///    visually), select to the line start again and paste the part before the
+///    word back unchanged.
+///
+/// The selection anchor stays at the cursor throughout, so pasting puts the
+/// caret back where it was.
+fn select_last_word(owner: HWND) -> Result<Option<Selection>, String> {
     if !input::send_chord(&[VK_SHIFT], &[VK_HOME]) {
         return Err("SendInput(Shift+Home) failed".into());
     }
     let Some(line) = copy_selection(owner) else {
         return Ok(None); // cursor at the start of the line, or not a text field
     };
-    input::tap(VK_RIGHT); // collapse the selection back to the cursor
-    let Some(word) = trailing_word(&line) else {
-        return Ok(None);
+    let Some(word) = trailing_word(&line).map(str::to_string) else {
+        // Only whitespace before the cursor: paste it back to deselect.
+        return Ok(Some(Selection { keep: line.len(), text: line, ours: true }));
     };
-    let word = word.to_string();
-    input::shift_repeat(VK_LEFT, word.chars().count());
+    let prefix_chars = line.chars().count() - word.chars().count();
+    if prefix_chars == 0 {
+        return Ok(Some(Selection { text: line, keep: 0, ours: true }));
+    }
+
+    input::shift_repeat(VK_RIGHT, prefix_chars);
+    if copy_selection(owner).as_deref() == Some(word.as_str()) {
+        return Ok(Some(Selection { text: word, keep: 0, ours: true }));
+    }
+
+    input::send_chord(&[VK_SHIFT], &[VK_HOME]);
     match copy_selection(owner) {
-        Some(selected) if selected == word => Ok(Some(word)),
-        _ => {
-            input::tap(VK_RIGHT);
-            Err("could not select the last word".into())
+        Some(text) if text.ends_with(&word) => {
+            let keep = text.len() - word.len();
+            Ok(Some(Selection { text, keep, ours: true }))
         }
+        _ => Err("could not select the last word".into()),
     }
 }
 

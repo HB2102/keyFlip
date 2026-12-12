@@ -1,6 +1,5 @@
 //! Simulated keyboard input via `SendInput`.
 
-use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -11,7 +10,6 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 pub const VK_SHIFT: u16 = 0x10;
 pub const VK_CONTROL: u16 = 0x11;
 pub const VK_HOME: u16 = 0x24;
-pub const VK_LEFT: u16 = 0x25;
 pub const VK_RIGHT: u16 = 0x27;
 pub const VK_C: u16 = 0x43;
 pub const VK_V: u16 = 0x56;
@@ -61,6 +59,14 @@ pub fn send_chord(mods: &[u16], keys: &[u16]) -> bool {
     send(&events)
 }
 
+/// Taps an unassigned virtual key (0xE8). Sent while the hotkey's Alt or Win
+/// is still held, so that releasing it doesn't count as a lone Alt/Win press:
+/// a lone Alt would activate the window's menu bar (which then swallows our
+/// Ctrl+C), a lone Win would open the Start menu.
+pub fn send_mask_key() -> bool {
+    send_chord(&[], &[0xE8])
+}
+
 /// Sends a single key-down event (used to hand a swallowed hotkey back).
 pub fn send_key_down(vk: u16) -> bool {
     send(&[key_event(vk, false)])
@@ -81,10 +87,6 @@ pub fn shift_repeat(key: u16, times: usize) -> bool {
     send_chord(&[VK_SHIFT], &vec![key; times])
 }
 
-pub fn tap(key: u16) -> bool {
-    send_chord(&[], &[key])
-}
-
 fn is_down(vk: u16) -> bool {
     // The most significant bit is set while the key is physically held down.
     (unsafe { GetAsyncKeyState(vk as i32) } as u16) & 0x8000 != 0
@@ -101,6 +103,6 @@ pub fn wait_for_release(keys: &[u16], timeout: Duration) -> bool {
         if start.elapsed() >= timeout {
             return false;
         }
-        sleep(Duration::from_millis(10));
+        crate::wait::sleep(Duration::from_millis(10));
     }
 }
