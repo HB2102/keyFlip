@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
-## [0.3.0] - Unreleased
+## [0.3.0] - 2026-12-19
 
 - **GNOME on Wayland** (the default on Ubuntu and Fedora). The hotkey becomes a GNOME custom shortcut,
   and keys are pressed with a virtual keyboard. For that the packages now add a udev rule that gives
