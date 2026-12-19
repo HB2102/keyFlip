@@ -5,14 +5,15 @@
 # KeyFlip
 
 **Typed in the wrong keyboard layout? Fix it with one hotkey.**<br>
-Persian ⇄ English, for Windows
+Persian ⇄ English, for Windows and Linux
 
 [![Latest release](https://img.shields.io/github/v/release/HB2102/keyFlip?color=2563eb)](https://github.com/HB2102/keyFlip/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/HB2102/keyFlip/total?color=2563eb)](https://github.com/HB2102/keyFlip/releases)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-2563eb)
+![Linux with X11](https://img.shields.io/badge/Linux-X11-2563eb)
 [![MIT license](https://img.shields.io/badge/license-MIT-2563eb)](LICENSE)
 
-### [⬇ Download the installer](https://github.com/HB2102/keyFlip/releases/latest/download/KeyFlip-Setup.exe)
+### ⬇ Download for [Windows](https://github.com/HB2102/keyFlip/releases/latest/download/KeyFlip-Setup.exe) · [Ubuntu / Mint / Debian](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb) · [other Linux](#linux)
 
 [Install](#install) · [Usage](#usage) · [Settings](#settings) · [FAQ](#faq) · [Build](#build-from-source) · [**راهنمای فارسی**](README.fa.md)
 
@@ -29,18 +30,19 @@ the text with what you meant *and* switches the keyboard layout, so you can keep
 - **One hotkey, both directions.** KeyFlip works out which way to convert.
 - **No selection needed.** With nothing selected, it fixes the last word you typed.
 - **Invisible.** Just a tray icon. No windows, no administrator rights.
-- **Light.** An exe of about 0.5 MB that uses 0% CPU and about 2 MB of memory when idle.
+- **Light.** One small program (0.5 MB on Windows, 2 MB on Linux) that uses 0% CPU and about 2 MB of
+  memory when idle.
 - **Private.** No keyboard hook, no keystroke logging, no network access.
 - **Game friendly.** The hotkey is released while a fullscreen app is in front.
 - **Clipboard safe.** Whatever you had copied is restored, images included.
-- **Matches your keyboard.** It reads the layouts installed on your PC, both *Persian (Standard)*
-  and the older *Persian*.
+- **Matches your keyboard.** It reads the layouts installed on your PC, including the older Windows
+  *Persian* layout.
 
 ## Install
 
-Requires 64-bit Windows 10 (1809 or later) or Windows 11.
+### Windows
 
-### Installer (recommended)
+Requires 64-bit Windows 10 (1809 or later) or Windows 11.
 
 1. Download [**KeyFlip-Setup.exe**](https://github.com/HB2102/keyFlip/releases/latest/download/KeyFlip-Setup.exe).
 2. Open it and follow the steps. Keep *Start KeyFlip with Windows* ticked if you want it always on.
@@ -52,7 +54,8 @@ Requires 64-bit Windows 10 (1809 or later) or Windows 11.
 > `SHA256SUMS.txt` on the [release page](https://github.com/HB2102/keyFlip/releases/latest),
 > or [build it yourself](#build-from-source).
 
-### From PowerShell
+<details>
+<summary><b>Install from PowerShell</b></summary>
 
 ```powershell
 Invoke-WebRequest https://github.com/HB2102/keyFlip/releases/latest/download/KeyFlip-Setup.exe -OutFile "$env:TEMP\KeyFlip-Setup.exe"
@@ -61,18 +64,61 @@ Invoke-WebRequest https://github.com/HB2102/keyFlip/releases/latest/download/Key
 
 Add `/VERYSILENT` to the second line to install without any questions.
 
-### Portable
+</details>
+
+<details>
+<summary><b>Portable version</b></summary>
 
 Download [**keyflip.exe**](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip.exe),
 put it in a permanent folder and run it. On its first run it turns on *Start with Windows*;
-you can switch that off in the tray menu.
+you can switch that off in the tray menu. To remove it, untick *Start with Windows*, choose *Exit*,
+then delete `keyflip.exe` and the folder `%APPDATA%\KeyFlip`.
 
-### Update or uninstall
+</details>
 
 - **Update:** run the new installer. It closes KeyFlip, replaces it and keeps your settings.
 - **Uninstall:** *Windows Settings → Apps → KeyFlip → Uninstall*.
-- **Portable version:** untick *Start with Windows* in the tray menu, choose *Exit*, then delete
-  `keyflip.exe` and the folder `%APPDATA%\KeyFlip`.
+
+### Linux
+
+Requires a 64-bit PC and an **X11 (Xorg) session**, with both an English and a Persian layout added in
+your keyboard settings.
+
+> [!IMPORTANT]
+> **Wayland is not supported yet**, and it is the default on recent Ubuntu and Fedora. Check with
+> `echo $XDG_SESSION_TYPE`. If your desktop still offers one, choose an *Xorg* or *X11* session on the
+> login screen. Linux Mint, Xfce and MATE normally use X11 already.
+
+**Ubuntu, Linux Mint, Debian:**
+
+```bash
+wget https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb
+sudo apt install ./keyflip_amd64.deb
+```
+
+Then start **KeyFlip** from the applications menu.
+
+**Any other distribution** (installs into your home folder, no root needed):
+
+```bash
+wget https://github.com/HB2102/keyFlip/releases/latest/download/keyflip-linux-x86_64.tar.gz
+tar xzf keyflip-linux-x86_64.tar.gz
+./keyflip/install.sh
+```
+
+On its first run KeyFlip turns on automatic start; you can switch that off in the tray menu. GNOME
+shows tray icons only with the
+[AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/), which
+Ubuntu includes. Without a tray, use these commands:
+
+| Command | What it does |
+|---|---|
+| `keyflip --pause` | Pause, or resume |
+| `keyflip --reload` | Re-read the settings and keyboard layouts |
+| `keyflip --quit` | Exit |
+
+- **Update:** install the new version the same way. After updating the `.deb`, restart KeyFlip.
+- **Uninstall:** `sudo apt remove keyflip`, or `./keyflip/install.sh --uninstall`.
 
 ## Usage
 
@@ -89,7 +135,7 @@ Click the tray icon for the menu:
 | Item | What it does |
 |---|---|
 | **Pause / Resume** | Releases the hotkey until you resume |
-| **Start with Windows** | Turns automatic start on or off |
+| **Start with Windows** / **the desktop** | Turns automatic start on or off |
 | **Open settings** | Opens `config.toml` in your editor |
 | **Reload settings & layouts** | Use it after installing another keyboard layout |
 | **Open log folder** | Errors and events only, never your text |
@@ -98,7 +144,7 @@ Click the tray icon for the menu:
 ## Settings
 
 Choose *Open settings* in the tray menu, edit, save, and open the tray menu once more to apply.
-The file is `%APPDATA%\KeyFlip\config.toml`.
+The file is `%APPDATA%\KeyFlip\config.toml` on Windows and `~/.config/keyflip/config.toml` on Linux.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -107,7 +153,7 @@ The file is `%APPDATA%\KeyFlip\config.toml`.
 | `switch_layout` | `true` | Switch the keyboard layout after converting |
 | `disable_in_fullscreen` | `true` | Release the hotkey while a fullscreen app is in front |
 | `excluded_apps` | `[]` | Programs that always keep the hotkey, e.g. `["cs2.exe"]` |
-| `english_layout`, `persian_layout` | automatic | Pick a layout by its ID if you have several, e.g. `"00050429"` |
+| `english_layout`, `persian_layout` | automatic | Windows only: pick a layout by its ID if you have several, e.g. `"00050429"` |
 
 A mistake in this file never stops KeyFlip: it uses the defaults and writes the error to the log.
 
@@ -119,6 +165,8 @@ A mistake in this file never stops KeyFlip: it uses the defaults and writes the 
 - Is the tray icon there, and not dimmed (paused)?
 - Does another program use the same hotkey? KeyFlip shows one notification when that happens.
   Choose another `hotkey` in the settings.
+- On Linux: is it a Wayland session (`echo $XDG_SESSION_TYPE`) or a terminal window? Neither is
+  supported.
 - Is the window running as administrator? Windows does not let normal programs send keys to it.
   KeyFlip never asks for administrator rights, so it cannot work there.
 - Is a fullscreen app in front? See `disable_in_fullscreen`.
@@ -130,8 +178,8 @@ A mistake in this file never stops KeyFlip: it uses the defaults and writes the 
 <details>
 <summary><b>Is it a keylogger?</b></summary>
 
-No. KeyFlip installs no keyboard hook, so it cannot see what you type. Windows wakes it only when
-you press its hotkey, and it then reads only the text it is about to convert. It makes no network
+No. KeyFlip installs no keyboard hook and does not record what you type. The system wakes it only
+when you press its hotkey, and it then reads only the text it is about to convert. It makes no network
 connections, and your text is never written to the log.
 
 </details>
@@ -145,10 +193,20 @@ in a window, add the program to `excluded_apps`.
 </details>
 
 <details>
-<summary><b>Why is the wrong text in my clipboard history (Win+V)?</b></summary>
+<summary><b>Why is the wrong text in my clipboard history?</b></summary>
 
 KeyFlip reads the selection by pressing Ctrl+C for you, so the app you are in may add the original
-text to the history. The converted text is kept out of it.
+text to the history. The converted text is marked as private: Windows (Win+V) and KDE keep it out, but
+some Linux clipboard managers ignore that mark.
+
+</details>
+
+<details>
+<summary><b>Why doesn't it work in Linux terminals?</b></summary>
+
+There, Ctrl+C stops the running program instead of copying, so KeyFlip leaves terminal windows alone.
+It can't recognise a terminal *inside* another program, such as the one in VS Code: don't use the
+hotkey there.
 
 </details>
 
@@ -162,6 +220,7 @@ such as terminals, don't support that. Select the text yourself there.
 
 ## Roadmap
 
+- [ ] Wayland support on Linux.
 - [ ] More language pairs. The conversion code already works from a table built out of two
       installed layouts, but Persian and English are currently fixed.
 - [ ] Smarter direction detection using a dictionary.
@@ -171,8 +230,10 @@ Changes in each version are listed in the [changelog](CHANGELOG.md).
 
 ## Build from source
 
-KeyFlip is written in [Rust](https://rustup.rs) and depends only on `windows`, `serde` and `toml`.
-Install Rust and the
+KeyFlip is written in [Rust](https://rustup.rs) and depends on `serde` and `toml`, plus `windows`
+on Windows and `x11rb` and `ksni` on Linux.
+
+**Windows:** install Rust and the
 [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
 (*Desktop development with C++*), then:
 
@@ -187,6 +248,16 @@ To build the installer as well, install [Inno Setup 6](https://jrsoftware.org/is
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\package.ps1     # everything goes to dist\
+```
+
+**Linux:** this builds a static program that runs on any distribution.
+
+```bash
+git clone https://github.com/HB2102/keyFlip.git
+cd keyFlip
+rustup target add x86_64-unknown-linux-musl
+cargo test --target x86_64-unknown-linux-musl
+sh tools/package.sh     # .deb and .tar.gz go to dist/ (needs dpkg-deb)
 ```
 
 <details>
@@ -206,21 +277,22 @@ cargo build --release
 <details>
 <summary><b>How it works</b></summary>
 
-1. `RegisterHotKey` asks Windows to report the hotkey. Until then the process sleeps.
+1. The system reports the hotkey (`RegisterHotKey` on Windows, `XGrabKey` on X11). Until then the
+   process sleeps.
 2. KeyFlip saves the clipboard and waits for you to release the keys.
 3. It sends Ctrl+C. If nothing was selected, it selects the last word and copies that.
-4. It converts the text with a table built from your installed layouts (`ToUnicodeEx`).
+4. It converts the text with a table built from your installed layouts (`ToUnicodeEx`, XKB).
 5. It pastes the result with Ctrl+V and asks the window to switch its layout.
 6. It restores the clipboard.
 
 | File | Contents |
 |---|---|
-| `src/convert.rs` | Conversion and direction detection, with no Windows dependency |
-| `src/flip.rs` | The steps above |
-| `src/layouts.rs` | Finding, reading and switching keyboard layouts |
-| `src/gamemode.rs` | Releasing the hotkey for fullscreen and excluded apps |
-| `src/main.rs`, `src/tray.rs` | Message loop, tray icon and menu |
-| `installer/keyflip.iss` | Installer |
+| `src/convert.rs` | Conversion and direction detection |
+| `src/flip.rs` | The steps above, independent of the system |
+| `src/config.rs`, `src/hotkey.rs`, `src/log.rs` | Settings, hotkey names, log |
+| `src/win/` | Windows: message loop, clipboard, keys, layouts, tray |
+| `src/linux/` | Linux: the same for X11 |
+| `installer/` | Inno Setup script, Linux install script |
 
 </details>
 
@@ -232,11 +304,11 @@ cargo build --release
 3. Commit, then push a matching tag:
 
    ```powershell
-   git tag v0.2.0
-   git push origin main v0.2.0
+   git tag v0.3.0
+   git push origin main v0.3.0
    ```
 
-GitHub Actions tests, builds the installer and portable exe, and publishes the release.
+GitHub Actions tests and builds everything for Windows and Linux, and publishes the release.
 
 </details>
 

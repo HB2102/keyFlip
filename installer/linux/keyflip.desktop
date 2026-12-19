@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=KeyFlip
+GenericName=Keyboard layout fixer
+Comment=Fix text typed in the wrong keyboard layout
+Exec=keyflip
+Icon=keyflip
+Terminal=false
+Categories=Utility;
+Keywords=keyboard;layout;persian;farsi;english;

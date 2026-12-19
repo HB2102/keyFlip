@@ -2,11 +2,15 @@
 
 | File | For |
 |---|---|
-| **`KeyFlip-Setup.exe`** | **Most people.** Download, double-click, done. No administrator rights needed. |
-| `keyflip.exe` | Portable version: a single file, nothing to install. |
+| **`KeyFlip-Setup.exe`** | **Windows.** Download, double-click, done. No administrator rights needed. |
+| `keyflip.exe` | Windows, portable: a single file, nothing to install. |
+| **`keyflip_amd64.deb`** | **Ubuntu, Linux Mint, Debian.** `sudo apt install ./keyflip_amd64.deb` |
+| `keyflip-linux-x86_64.tar.gz` | Any other Linux: unpack and run `./install.sh`. No root needed. |
 | `SHA256SUMS.txt` | Checksums, to verify the downloads. |
 
-Windows may show a blue *"Windows protected your PC"* screen because the files are not code-signed:
-choose **More info → Run anyway**. Requires 64-bit Windows 10 (1809 or later) or Windows 11.
+**Windows** (64-bit, 10 1809 or later, or 11) may show a blue *"Windows protected your PC"* screen
+because the files are not code-signed: choose **More info → Run anyway**.
+
+**Linux** needs an X11 (Xorg) session. Wayland is not supported yet.
 
 Then select some text typed in the wrong layout and press **Win+Alt+Space**.

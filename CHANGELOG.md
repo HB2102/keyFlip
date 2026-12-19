@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.2.0] - 2026-12-19
+
+- **Linux version** for X11 sessions, with the same features: hotkey, last word, layout switching,
+  clipboard restore, tray menu, game mode and autostart. Wayland is not supported yet.
+- Linux packages: `.deb`, and `.tar.gz` with an install script.
+- `keyflip --pause`, `--reload` and `--quit` control the running KeyFlip on Linux.
+- No changes to how the Windows version works.
+
 ## [0.1.0] - 2026-12-19
 
 First public release.

@@ -1,73 +1,27 @@
-//! The hotkey operation: copy the selection (or the last word), convert it,
-//! paste it back, switch the keyboard layout and restore the clipboard.
+//! The flip itself, independent of the operating system: take the selection (or
+//! the last word), convert it, paste it back and switch the keyboard layout.
+//!
+//! Each platform implements [`Desktop`] and takes care of saving and restoring
+//! the clipboard around [`flip`].
 
-use std::time::{Duration, Instant};
-
-use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND};
-use windows::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
-use windows::Win32::System::Threading::{
-    GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
-};
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
-
-use crate::clipboard::{self, Copied};
 use crate::config::{Config, NoSelection};
-use crate::convert::choose_direction;
-use crate::hotkey::{Hotkey, MOD_ALT, MOD_WIN};
-use crate::input::{self, VK_C, VK_HOME, VK_RIGHT, VK_SHIFT, VK_V};
-use crate::layouts::{self, Layouts};
-use crate::{log, trace};
-use crate::wait;
+use crate::convert::{choose_direction, Direction, Mapping};
+use crate::trace;
 
-/// How long the user may keep holding the hotkey before we give up.
-const RELEASE_TIMEOUT: Duration = Duration::from_millis(500);
-/// How long to wait for the target app to put the copied text on the clipboard.
-const COPY_TIMEOUT: Duration = Duration::from_millis(300);
-/// How long the target app gets to read the pasted text before the clipboard is restored.
-const PASTE_SETTLE: Duration = Duration::from_millis(250);
-
-pub struct Context<'a> {
-    /// Our own (hidden) window; used as clipboard owner.
-    pub hwnd: HWND,
-    pub hotkey: &'a Hotkey,
-    pub config: &'a Config,
-    pub layouts: &'a Layouts,
-}
-
-/// Runs one flip. Errors are logged; the clipboard is always restored.
-pub fn run(ctx: &Context) {
-    let fg = unsafe { GetForegroundWindow() };
-    if fg.is_invalid() {
-        return;
-    }
-    if is_elevated(window_process(fg)) && !is_elevated(Some(current_process())) {
-        log!("foreground window runs as administrator; Windows blocks input to it (UIPI)");
-        return;
-    }
-    let Some(snapshot) = clipboard::save(ctx.hwnd) else {
-        log!("could not open the clipboard (held by another app)");
-        return;
-    };
-
-    let started = Instant::now();
-    trace!("hotkey: clipboard saved ({} formats)", snapshot.format_count());
-    let result = flip(ctx, fg);
-    trace!("flip result {:?} after {} ms", result, started.elapsed().as_millis());
-    if let Ok(true) = result {
-        wait::sleep(PASTE_SETTLE);
-    }
-    if let Err(e) = &result {
-        log!("flip aborted: {e}");
-    }
-    if !clipboard::restore(ctx.hwnd, &snapshot) {
-        log!(
-            "could not fully restore the clipboard ({} formats)",
-            snapshot.format_count()
-        );
-    }
-    if started.elapsed() > Duration::from_secs(2) {
-        log!("flip took {} ms", started.elapsed().as_millis());
-    }
+/// What a flip needs from the operating system. All keys go to the focused app.
+pub trait Desktop {
+    /// Presses Ctrl+C. Returns the copied text, or `None` if nothing was selected.
+    fn copy_selection(&mut self) -> Option<String>;
+    /// Presses Shift+Home.
+    fn select_to_line_start(&mut self) -> Result<(), String>;
+    /// Presses Shift+Right `chars` times.
+    fn shrink_selection(&mut self, chars: usize);
+    /// Puts `text` on the clipboard and presses Ctrl+V.
+    fn paste(&mut self, text: &str) -> Result<(), String>;
+    /// The likely direction, judging by the active keyboard layout.
+    fn direction_hint(&self) -> Direction;
+    /// Activates the layout the text should have been typed with.
+    fn switch_layout(&mut self, dir: Direction);
 }
 
 /// What is selected in the target app when we are about to paste.
@@ -82,29 +36,18 @@ struct Selection {
 }
 
 /// Returns `Ok(true)` when something was pasted.
-fn flip(ctx: &Context, fg: HWND) -> Result<bool, String> {
-    if ctx.hotkey.modifiers & (MOD_ALT | MOD_WIN) != 0 {
-        input::send_mask_key();
-    }
-    if !input::wait_for_release(&ctx.hotkey.keys_to_release(), RELEASE_TIMEOUT) {
-        return Err("hotkey keys still held down".into());
-    }
-
-    trace!("keys released");
-    let selection = match copy_selection(ctx.hwnd) {
+pub fn flip(desktop: &mut impl Desktop, config: &Config, mapping: &Mapping) -> Result<bool, String> {
+    let selection = match desktop.copy_selection() {
         Some(text) => Selection { text, keep: 0, ours: false },
-        None if ctx.config.no_selection == NoSelection::LastWord => {
-            match select_last_word(ctx.hwnd)? {
-                Some(selection) => selection,
-                None => return Ok(false),
-            }
-        }
+        None if config.no_selection == NoSelection::LastWord => match select_last_word(desktop)? {
+            Some(selection) => selection,
+            None => return Ok(false),
+        },
         None => return Ok(false),
     };
 
     let (prefix, body) = selection.text.split_at(selection.keep);
-    let mapping = &ctx.layouts.mapping;
-    let dir = choose_direction(mapping, body, ctx.layouts.direction_hint(fg));
+    let dir = choose_direction(mapping, body, desktop.direction_hint());
     let converted = mapping.convert(body, dir);
     let changed = converted != body;
     trace!(
@@ -119,55 +62,11 @@ fn flip(ctx: &Context, fg: HWND) -> Result<bool, String> {
         return Ok(false); // leave the user's selection alone
     }
 
-    if !clipboard::set_text_private(ctx.hwnd, &format!("{prefix}{converted}")) {
-        return Err("could not write the converted text to the clipboard".into());
-    }
-    if !input::ctrl(VK_V) {
-        return Err("SendInput(Ctrl+V) failed".into());
-    }
-
-    if changed && ctx.config.switch_layout {
-        if let Some(target) = ctx.layouts.target(dir) {
-            if !layouts::switch_foreground(target.hkl) {
-                log!("could not switch the keyboard layout");
-            }
-        }
+    desktop.paste(&format!("{prefix}{converted}"))?;
+    if changed && config.switch_layout {
+        desktop.switch_layout(dir);
     }
     Ok(true)
-}
-
-/// Sends Ctrl+C and returns the copied text, or `None` if nothing was selected.
-fn copy_selection(owner: HWND) -> Option<String> {
-    let before = clipboard::sequence();
-    if !input::ctrl(VK_C) {
-        return None;
-    }
-    let start = Instant::now();
-    while start.elapsed() < COPY_TIMEOUT {
-        wait::sleep(Duration::from_millis(10));
-        if clipboard::sequence() == before {
-            continue;
-        }
-        let copied = clipboard::read_text(owner);
-        trace!(
-            "copy after {} ms: {}",
-            start.elapsed().as_millis(),
-            match &copied {
-                Copied::Busy => "busy".to_string(),
-                Copied::NoText => "no text".to_string(),
-                Copied::EmptySelectionLine => "line copy (empty selection)".to_string(),
-                Copied::Text(t) => format!("{} chars", t.chars().count()),
-            }
-        );
-        match copied {
-            Copied::Text(t) if !t.is_empty() => return Some(t),
-            // Some apps empty the clipboard when copying an empty selection.
-            Copied::Text(_) | Copied::EmptySelectionLine | Copied::NoText => return None,
-            Copied::Busy => {} // the app is still writing; keep waiting
-        }
-    }
-    trace!("copy: nothing after {} ms", COPY_TIMEOUT.as_millis());
-    None
 }
 
 /// The last word of `line` together with any whitespace after it, e.g.
@@ -201,11 +100,9 @@ pub fn trailing_word(line: &str) -> Option<&str> {
 ///
 /// The selection anchor stays at the cursor throughout, so pasting puts the
 /// caret back where it was.
-fn select_last_word(owner: HWND) -> Result<Option<Selection>, String> {
-    if !input::send_chord(&[VK_SHIFT], &[VK_HOME]) {
-        return Err("SendInput(Shift+Home) failed".into());
-    }
-    let Some(line) = copy_selection(owner) else {
+fn select_last_word(desktop: &mut impl Desktop) -> Result<Option<Selection>, String> {
+    desktop.select_to_line_start()?;
+    let Some(line) = desktop.copy_selection() else {
         return Ok(None); // cursor at the start of the line, or not a text field
     };
     let Some(word) = trailing_word(&line).map(str::to_string) else {
@@ -217,13 +114,13 @@ fn select_last_word(owner: HWND) -> Result<Option<Selection>, String> {
         return Ok(Some(Selection { text: line, keep: 0, ours: true }));
     }
 
-    input::shift_repeat(VK_RIGHT, prefix_chars);
-    if copy_selection(owner).as_deref() == Some(word.as_str()) {
+    desktop.shrink_selection(prefix_chars);
+    if desktop.copy_selection().as_deref() == Some(word.as_str()) {
         return Ok(Some(Selection { text: word, keep: 0, ours: true }));
     }
 
-    input::send_chord(&[VK_SHIFT], &[VK_HOME]);
-    match copy_selection(owner) {
+    desktop.select_to_line_start()?;
+    match desktop.copy_selection() {
         Some(text) if text.ends_with(&word) => {
             let keep = text.len() - word.len();
             Ok(Some(Selection { text, keep, ours: true }))
@@ -232,59 +129,9 @@ fn select_last_word(owner: HWND) -> Result<Option<Selection>, String> {
     }
 }
 
-fn current_process() -> HANDLE {
-    unsafe { GetCurrentProcess() }
-}
-
-/// Opens the process that owns `window` (for querying only).
-fn window_process(window: HWND) -> Option<HANDLE> {
-    unsafe {
-        let mut pid = 0;
-        GetWindowThreadProcessId(window, Some(&mut pid));
-        if pid == 0 {
-            return None;
-        }
-        OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()
-    }
-}
-
-/// True if the process runs elevated. A process we can't even open is treated
-/// as elevated, since that is the usual reason. Closes `process` unless it is
-/// the current-process pseudo handle.
-fn is_elevated(process: Option<HANDLE>) -> bool {
-    let Some(process) = process else { return true };
-    let pseudo = process == current_process();
-    let mut elevated = false;
-    unsafe {
-        let mut token = HANDLE::default();
-        if OpenProcessToken(process, TOKEN_QUERY, &mut token).is_ok() {
-            let mut info = TOKEN_ELEVATION::default();
-            let mut len = 0;
-            if GetTokenInformation(
-                token,
-                TokenElevation,
-                Some(&mut info as *mut _ as *mut _),
-                std::mem::size_of::<TOKEN_ELEVATION>() as u32,
-                &mut len,
-            )
-            .is_ok()
-            {
-                elevated = info.TokenIsElevated != 0;
-            }
-            let _ = CloseHandle(token);
-        } else {
-            elevated = true;
-        }
-        if !pseudo {
-            let _ = CloseHandle(process);
-        }
-    }
-    elevated
-}
-
 #[cfg(test)]
 mod tests {
-    use super::trailing_word;
+    use super::*;
 
     #[test]
     fn trailing_word_cases() {
@@ -295,5 +142,91 @@ mod tests {
         assert_eq!(trailing_word("سلام خوبی"), Some("خوبی"));
         assert_eq!(trailing_word("   "), None);
         assert_eq!(trailing_word(""), None);
+    }
+
+    /// A one-line text box, with the clipboard and layout a flip would touch.
+    struct FakeBox {
+        text: Vec<char>,
+        anchor: usize,
+        caret: usize,
+        layout: Direction,
+        /// Shift+Right moves the wrong way, as in right-to-left text.
+        rtl: bool,
+    }
+
+    impl FakeBox {
+        fn new(text: &str, anchor: usize, caret: usize) -> Self {
+            FakeBox { text: text.chars().collect(), anchor, caret, layout: Direction::EnToFa, rtl: false }
+        }
+        fn range(&self) -> std::ops::Range<usize> {
+            self.anchor.min(self.caret)..self.anchor.max(self.caret)
+        }
+        fn run(&mut self, config: &Config) -> (Result<bool, String>, String) {
+            let result = flip(self, config, &Mapping::persian_standard());
+            (result, self.text.iter().collect())
+        }
+    }
+
+    impl Desktop for FakeBox {
+        fn copy_selection(&mut self) -> Option<String> {
+            let range = self.range();
+            (!range.is_empty()).then(|| self.text[range].iter().collect())
+        }
+        fn select_to_line_start(&mut self) -> Result<(), String> {
+            self.caret = 0;
+            Ok(())
+        }
+        fn shrink_selection(&mut self, chars: usize) {
+            self.caret = if self.rtl { 0 } else { (self.caret + chars).min(self.text.len()) };
+        }
+        fn paste(&mut self, text: &str) -> Result<(), String> {
+            let range = self.range();
+            let new: Vec<char> = text.chars().collect();
+            self.caret = range.start + new.len();
+            self.anchor = self.caret;
+            self.text.splice(range, new);
+            Ok(())
+        }
+        fn direction_hint(&self) -> Direction {
+            self.layout
+        }
+        fn switch_layout(&mut self, dir: Direction) {
+            self.layout = match dir {
+                Direction::EnToFa => Direction::FaToEn,
+                Direction::FaToEn => Direction::EnToFa,
+            };
+        }
+    }
+
+    #[test]
+    fn flips_a_selection_and_the_layout() {
+        let mut b = FakeBox::new("sghl o,fd", 0, 9);
+        assert_eq!(b.run(&Config::default()), (Ok(true), "سلام خوبی".into()));
+        assert_eq!(b.layout, Direction::FaToEn);
+    }
+
+    #[test]
+    fn flips_only_the_last_word() {
+        let mut b = FakeBox::new("hello sghl world", 10, 10);
+        assert_eq!(b.run(&Config::default()), (Ok(true), "hello سلام world".into()));
+        assert_eq!(b.caret, 10);
+    }
+
+    #[test]
+    fn keeps_the_prefix_when_the_selection_cannot_shrink() {
+        let mut b = FakeBox::new("سلام اثممخ", 10, 10);
+        b.rtl = true;
+        assert_eq!(b.run(&Config::default()), (Ok(true), "سلام hello".into()));
+    }
+
+    #[test]
+    fn respects_the_options() {
+        let nothing = Config { no_selection: NoSelection::Nothing, ..Config::default() };
+        assert_eq!(FakeBox::new("sghl", 4, 4).run(&nothing), (Ok(false), "sghl".into()));
+
+        let keep_layout = Config { switch_layout: false, ..Config::default() };
+        let mut b = FakeBox::new("sghl", 0, 4);
+        assert_eq!(b.run(&keep_layout), (Ok(true), "سلام".into()));
+        assert_eq!(b.layout, Direction::EnToFa);
     }
 }

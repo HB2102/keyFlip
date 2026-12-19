@@ -1,24 +1,23 @@
-//! Hotkey strings (`"Ctrl+Alt+Space"`) and global hotkey registration.
+//! Hotkey strings such as `"Ctrl+Alt+Space"`. Keys are Windows virtual-key
+//! codes on every platform; `linux/keyboard.rs` translates them to keysyms.
 
-use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS,
-};
+use crate::log;
 
 pub const MOD_ALT: u32 = 0x0001;
 pub const MOD_CONTROL: u32 = 0x0002;
 pub const MOD_SHIFT: u32 = 0x0004;
 pub const MOD_WIN: u32 = 0x0008;
-const MOD_NOREPEAT: u32 = 0x4000;
 
+#[cfg(any(windows, test))]
 const VK_SHIFT: u16 = 0x10;
+#[cfg(any(windows, test))]
 const VK_CONTROL: u16 = 0x11;
+#[cfg(any(windows, test))]
 const VK_MENU: u16 = 0x12;
+#[cfg(any(windows, test))]
 const VK_LWIN: u16 = 0x5B;
+#[cfg(any(windows, test))]
 const VK_RWIN: u16 = 0x5C;
-
-/// The id passed to `RegisterHotKey`.
-pub const HOTKEY_ID: i32 = 1;
 
 pub const DEFAULT_HOTKEY: &str = "Win+Alt+Space";
 
@@ -66,6 +65,14 @@ impl Hotkey {
         Ok(Hotkey { modifiers, vk })
     }
 
+    /// Like [`Hotkey::parse`], but logs a mistake and uses the default hotkey.
+    pub fn parse_or_default(text: &str) -> Hotkey {
+        Hotkey::parse(text).unwrap_or_else(|e| {
+            log!("invalid hotkey ({e}); using {DEFAULT_HOTKEY}");
+            Hotkey::parse(DEFAULT_HOTKEY).expect("default hotkey parses")
+        })
+    }
+
     /// Normalised display form, e.g. `"Win+Alt+Space"`.
     pub fn display(&self) -> String {
         let mut parts: Vec<String> = Vec::new();
@@ -85,6 +92,7 @@ impl Hotkey {
 
     /// Virtual keys that must be released before simulating input:
     /// every modifier of the hotkey plus the key itself.
+    #[cfg(any(windows, test))]
     pub fn keys_to_release(&self) -> Vec<u16> {
         let mut keys = Vec::new();
         if self.modifiers & MOD_CONTROL != 0 {
@@ -102,18 +110,6 @@ impl Hotkey {
         }
         keys.push(self.vk);
         keys
-    }
-}
-
-/// Registers the hotkey for `hwnd`. Returns false if another app owns it.
-pub fn register(hwnd: HWND, hotkey: &Hotkey) -> bool {
-    let mods = HOT_KEY_MODIFIERS(hotkey.modifiers | MOD_NOREPEAT);
-    unsafe { RegisterHotKey(Some(hwnd), HOTKEY_ID, mods, hotkey.vk as u32).is_ok() }
-}
-
-pub fn unregister(hwnd: HWND) {
-    unsafe {
-        let _ = UnregisterHotKey(Some(hwnd), HOTKEY_ID);
     }
 }
 

@@ -47,7 +47,7 @@ impl Open {
             if unsafe { OpenClipboard(Some(owner)) }.is_ok() {
                 return Some(Open(()));
             }
-            crate::wait::sleep(Duration::from_millis(10));
+            super::wait::sleep(Duration::from_millis(10));
         }
         None
     }

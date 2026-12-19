@@ -193,9 +193,7 @@ pub fn load(english_override: Option<&str>, persian_override: Option<&str>) -> L
         mapping = m;
         source = s.to_string();
     } else {
-        mapping.add_fa_fallback(&Mapping::persian_standard());
-        mapping.add_fa_fallback(&Mapping::persian_legacy());
-        mapping = mapping.with_common_aliases();
+        mapping = mapping.with_fallbacks();
     }
     log!(
         "layouts: english={} persian={} mapping={} ({} keys)",

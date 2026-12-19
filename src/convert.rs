@@ -68,6 +68,14 @@ impl Mapping {
         }
     }
 
+    /// Completes a mapping built from the installed layouts, so that text typed
+    /// on either Persian layout can be converted back.
+    pub fn with_fallbacks(mut self) -> Self {
+        self.add_fa_fallback(&Mapping::persian_standard());
+        self.add_fa_fallback(&Mapping::persian_legacy());
+        self.with_common_aliases()
+    }
+
     /// Adds the aliases every mapping should have: Persian and Arabic-Indic
     /// digits convert to ASCII digits when going Persian -> English.
     pub fn with_common_aliases(mut self) -> Self {

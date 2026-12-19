@@ -1,4 +1,5 @@
-//! Settings (`%APPDATA%\KeyFlip\config.toml`).
+//! Settings: `%APPDATA%\KeyFlip\config.toml` on Windows,
+//! `~/.config/keyflip/config.toml` on Linux.
 //!
 //! A missing file is created with defaults and comments. A broken file never
 //! stops the app: the error is logged and the defaults are used.
@@ -29,7 +30,11 @@ pub struct Config {
     pub switch_layout: bool,
     pub disable_in_fullscreen: bool,
     pub excluded_apps: Vec<String>,
+    /// KLID override (Windows only).
+    #[cfg_attr(not(windows), allow(dead_code))]
     pub english_layout: Option<String>,
+    /// KLID override (Windows only).
+    #[cfg_attr(not(windows), allow(dead_code))]
     pub persian_layout: Option<String>,
 }
 
@@ -47,8 +52,31 @@ impl Default for Config {
     }
 }
 
+#[cfg(windows)]
+macro_rules! platform_settings {
+    () => {
+        r#"# Programs where the hotkey is never grabbed, e.g. ["valorant.exe", "cs2.exe"]
+excluded_apps = []
+
+# Optional: choose a specific layout when several are installed (KLID strings).
+# english_layout = "00000409"   # US
+# persian_layout = "00050429"   # Persian (Standard); "00000429" is the legacy Persian layout
+"#
+    };
+}
+
+#[cfg(not(windows))]
+macro_rules! platform_settings {
+    () => {
+        r#"# Programs where the hotkey is never grabbed, e.g. ["cs2", "virt-manager"]
+excluded_apps = []
+"#
+    };
+}
+
 /// Written on first run.
-pub const DEFAULT_CONFIG_FILE: &str = r#"# KeyFlip settings
+pub const DEFAULT_CONFIG_FILE: &str = concat!(
+    r#"# KeyFlip settings
 # Changes take effect when you open the tray menu or click "Reload settings & layouts".
 
 # Modifiers: Ctrl, Alt, Shift, Win. Key: A-Z, 0-9, F1-F24, Space, Pause, Insert,
@@ -64,15 +92,12 @@ switch_layout = true
 # Don't grab the hotkey while a fullscreen app or game is in front.
 disable_in_fullscreen = true
 
-# Programs where the hotkey is never grabbed, e.g. ["valorant.exe", "cs2.exe"]
-excluded_apps = []
-
-# Optional: choose a specific layout when several are installed (KLID strings).
-# english_layout = "00000409"   # US
-# persian_layout = "00050429"   # Persian (Standard); "00000429" is the legacy Persian layout
-"#;
+"#,
+    platform_settings!()
+);
 
 /// `%APPDATA%\KeyFlip` (falls back to the exe's folder).
+#[cfg(windows)]
 pub fn dir() -> PathBuf {
     if let Some(appdata) = std::env::var_os("APPDATA") {
         return PathBuf::from(appdata).join("KeyFlip");
@@ -81,6 +106,25 @@ pub fn dir() -> PathBuf {
         .ok()
         .and_then(|p| p.parent().map(|p| p.to_path_buf()))
         .unwrap_or_else(|| PathBuf::from("."))
+}
+
+#[cfg(not(windows))]
+pub fn dir() -> PathBuf {
+    xdg_dir("XDG_CONFIG_HOME", ".config")
+}
+
+/// KeyFlip's folder below `$var`, or below `~/fallback` if that isn't set.
+#[cfg(not(windows))]
+pub fn xdg_dir(var: &str, fallback: &str) -> PathBuf {
+    xdg_base(var, fallback).join("keyflip")
+}
+
+#[cfg(not(windows))]
+pub fn xdg_base(var: &str, fallback: &str) -> PathBuf {
+    match std::env::var_os(var).map(PathBuf::from) {
+        Some(dir) if dir.is_absolute() => dir,
+        _ => PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(fallback),
+    }
 }
 
 pub fn path() -> PathBuf {

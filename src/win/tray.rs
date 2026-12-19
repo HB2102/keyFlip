@@ -18,10 +18,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
 pub const WM_TRAY: u32 = WM_APP + 1;
 const TRAY_ID: u32 = 1;
 
-static ICON_DARK: &[u8] = include_bytes!("../assets/tray-dark.ico");
-static ICON_DARK_PAUSED: &[u8] = include_bytes!("../assets/tray-dark-paused.ico");
-static ICON_LIGHT: &[u8] = include_bytes!("../assets/tray-light.ico");
-static ICON_LIGHT_PAUSED: &[u8] = include_bytes!("../assets/tray-light-paused.ico");
+static ICON_DARK: &[u8] = include_bytes!("../../assets/tray-dark.ico");
+static ICON_DARK_PAUSED: &[u8] = include_bytes!("../../assets/tray-dark-paused.ico");
+static ICON_LIGHT: &[u8] = include_bytes!("../../assets/tray-light.ico");
+static ICON_LIGHT_PAUSED: &[u8] = include_bytes!("../../assets/tray-light-paused.ico");
 
 /// Picks the best image for `size` from `.ico` file bytes and creates an icon.
 fn icon_from_ico(bytes: &[u8], size: i32) -> Option<HICON> {

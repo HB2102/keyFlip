@@ -66,6 +66,9 @@ def main():
     save_ico(ASSETS / "tray-light-paused.ico", [tray_glyph(n, black, 90) for n in TRAY_SIZES])
     save_ico(ASSETS / "keyflip.ico", [app_glyph(n) for n in APP_SIZES])
     app_glyph(256).save(ASSETS / "keyflip.png")
+    # Linux tray: raw ARGB pixels, one size after the other (see src/linux/tray.rs).
+    argb = [Image.merge("RGBA", [im.getchannel(c) for c in "ARGB"]).tobytes() for im in map(app_glyph, (22, 32, 48))]
+    (ASSETS / "tray-linux.argb").write_bytes(b"".join(argb))
 
 
 if __name__ == "__main__":

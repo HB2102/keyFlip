@@ -103,6 +103,6 @@ pub fn wait_for_release(keys: &[u16], timeout: Duration) -> bool {
         if start.elapsed() >= timeout {
             return false;
         }
-        crate::wait::sleep(Duration::from_millis(10));
+        super::wait::sleep(Duration::from_millis(10));
     }
 }
