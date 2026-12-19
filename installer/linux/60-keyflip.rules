@@ -1,0 +1,3 @@
+# On Wayland, KeyFlip needs a virtual keyboard to press Ctrl+V and the like.
+# This lets the user who is logged in at the screen, and nobody else, create one.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

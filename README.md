@@ -10,7 +10,7 @@ Persian ⇄ English, for Windows and Linux
 [![Latest release](https://img.shields.io/github/v/release/HB2102/keyFlip?color=2563eb)](https://github.com/HB2102/keyFlip/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/HB2102/keyFlip/total?color=2563eb)](https://github.com/HB2102/keyFlip/releases)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-2563eb)
-![Linux with X11](https://img.shields.io/badge/Linux-X11-2563eb)
+![Linux with X11 or GNOME Wayland](https://img.shields.io/badge/Linux-X11%20%7C%20GNOME%20Wayland-2563eb)
 [![MIT license](https://img.shields.io/badge/license-MIT-2563eb)](LICENSE)
 
 ### ⬇ Download for [Windows](https://github.com/HB2102/keyFlip/releases/latest/download/KeyFlip-Setup.exe) · [Ubuntu / Mint / Debian](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb) · [other Linux](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip-linux-x86_64.tar.gz)
@@ -47,7 +47,7 @@ the text with what you meant *and* switches the keyboard layout, so you can keep
 | **Ubuntu, Mint, Debian** | [keyflip_amd64.deb](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb) | `sudo apt install ./keyflip_amd64.deb` |
 | **Other Linux** | [keyflip-linux-x86_64.tar.gz](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip-linux-x86_64.tar.gz) | Unpack, run `./keyflip/install.sh` |
 
-Linux needs an X11 session, [see below](#linux). Older versions are on the
+On Linux, KeyFlip runs on X11 and on GNOME with Wayland, [see below](#linux). Older versions are on the
 [releases page](https://github.com/HB2102/keyFlip/releases).
 
 ### Windows
@@ -91,13 +91,13 @@ then delete `keyflip.exe` and the folder `%APPDATA%\KeyFlip`.
 
 ### Linux
 
-Requires a 64-bit PC and an **X11 (Xorg) session**, with both an English and a Persian layout added in
-your keyboard settings.
+Requires a 64-bit PC, with both an English and a Persian layout added in your keyboard settings.
 
-> [!IMPORTANT]
-> **Wayland is not supported yet**, and it is the default on recent Ubuntu and Fedora. Check with
-> `echo $XDG_SESSION_TYPE`. If your desktop still offers one, choose an *Xorg* or *X11* session on the
-> login screen. Linux Mint, Xfce and MATE normally use X11 already.
+| Session (`echo $XDG_SESSION_TYPE`) | Supported |
+|---|---|
+| `x11`: Linux Mint, Xfce, MATE and others | Yes |
+| `wayland` with GNOME: Ubuntu, Fedora Workstation | Yes, [with some differences](#gnome-on-wayland) |
+| `wayland` with KDE, Sway, Hyprland, … | Not yet. Choose an X11 session on the login screen if there is one |
 
 **Ubuntu, Linux Mint, Debian:**
 
@@ -108,7 +108,7 @@ sudo apt install ./keyflip_amd64.deb
 
 Then start **KeyFlip** from the applications menu.
 
-**Any other distribution** (installs into your home folder, no root needed):
+**Any other distribution** (installs into your home folder; asks for `sudo` only on Wayland):
 
 ```bash
 wget https://github.com/HB2102/keyFlip/releases/latest/download/keyflip-linux-x86_64.tar.gz
@@ -129,6 +129,24 @@ Ubuntu includes. Without a tray, use these commands:
 
 - **Update:** install the new version the same way. After updating the `.deb`, restart KeyFlip.
 - **Uninstall:** `sudo apt remove keyflip`, or `./keyflip/install.sh --uninstall`.
+
+#### GNOME on Wayland
+
+Wayland does not let apps listen for a hotkey or press keys, so KeyFlip works differently there:
+
+- **Pressing keys.** It creates a virtual keyboard through `/dev/uinput`. The package adds a udev rule
+  that allows this for the user logged in at the screen.
+- **Hotkey.** It adds its hotkey to *Settings → Keyboard → Custom Shortcuts* while it runs, with a
+  second, internal entry that tells it when you have released the keys.
+- **Layout.** It switches the layout with GNOME's own shortcut (normally Super+Space).
+
+> [!WARNING]
+> The udev rule lets *every* program you run press keys, not only KeyFlip. That is how X11 has always
+> worked, but Wayland is stricter by default. KeyFlip's virtual keyboard can't read what you type.
+
+Two things don't work there: KeyFlip can't see native Wayland windows, so it does not step aside for
+fullscreen or excluded apps unless they run through XWayland (as most games do), and it can't recognise
+terminals, so don't use the hotkey in one.
 
 ## Usage
 
@@ -175,8 +193,7 @@ A mistake in this file never stops KeyFlip: it uses the defaults and writes the 
 - Is the tray icon there, and not dimmed (paused)?
 - Does another program use the same hotkey? KeyFlip shows one notification when that happens.
   Choose another `hotkey` in the settings.
-- On Linux: is it a Wayland session (`echo $XDG_SESSION_TYPE`) or a terminal window? Neither is
-  supported.
+- On Linux: is it a terminal window, or a Wayland session other than GNOME? Neither is supported.
 - Is the window running as administrator? Windows does not let normal programs send keys to it.
   KeyFlip never asks for administrator rights, so it cannot work there.
 - Is a fullscreen app in front? See `disable_in_fullscreen`.
@@ -230,7 +247,7 @@ such as terminals, don't support that. Select the text yourself there.
 
 ## Roadmap
 
-- [ ] Wayland support on Linux.
+- [ ] Wayland support for KDE and other desktops.
 - [ ] More language pairs. The conversion code already works from a table built out of two
       installed layouts, but Persian and English are currently fixed.
 - [ ] Smarter direction detection using a dictionary.
@@ -287,8 +304,8 @@ cargo build --release
 <details>
 <summary><b>How it works</b></summary>
 
-1. The system reports the hotkey (`RegisterHotKey` on Windows, `XGrabKey` on X11). Until then the
-   process sleeps.
+1. The system reports the hotkey (`RegisterHotKey` on Windows, `XGrabKey` on X11, a custom shortcut
+   on GNOME Wayland). Until then the process sleeps.
 2. KeyFlip saves the clipboard and waits for you to release the keys.
 3. It sends Ctrl+C. If nothing was selected, it selects the last word and copies that.
 4. It converts the text with a table built from your installed layouts (`ToUnicodeEx`, XKB).
@@ -301,7 +318,7 @@ cargo build --release
 | `src/flip.rs` | The steps above, independent of the system |
 | `src/config.rs`, `src/hotkey.rs`, `src/log.rs` | Settings, hotkey names, log |
 | `src/win/` | Windows: message loop, clipboard, keys, layouts, tray |
-| `src/linux/` | Linux: the same for X11 |
+| `src/linux/` | Linux: the same for X11; `gnome.rs` and `uinput.rs` are for Wayland |
 | `installer/` | Inno Setup script, Linux install script |
 
 </details>

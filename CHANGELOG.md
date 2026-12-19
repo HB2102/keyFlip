@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.0] - Unreleased
+
+- **GNOME on Wayland** (the default on Ubuntu and Fedora). The hotkey becomes a GNOME custom shortcut,
+  and keys are pressed with a virtual keyboard. For that the packages now add a udev rule that gives
+  the logged-in user access to `/dev/uinput`.
+- `keyflip --flip` does what the hotkey does, for binding it to a key yourself.
+
 ## [0.2.0] - 2026-12-19
 
 - **Linux version** for X11 sessions, with the same features: hotkey, last word, layout switching,

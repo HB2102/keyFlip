@@ -18,6 +18,7 @@ use x11rb::protocol::Event;
 use x11rb::{CURRENT_TIME, NONE};
 
 use super::x11::X;
+use super::Command;
 
 /// How long another app may take to answer a request for its data.
 const ANSWER_TIMEOUT: Duration = Duration::from_millis(500);
@@ -130,8 +131,7 @@ impl Clipboard {
                 if let Some(result) = done(self, Some(&event)) {
                     return Some(result);
                 }
-                // Presses of the hotkey during a flip are dropped.
-                if !handled && !matches!(event, Event::KeyPress(_) | Event::KeyRelease(_)) {
+                if !handled && !self.is_hotkey(&event) {
                     self.deferred.push_back(event);
                 }
             }
@@ -143,6 +143,30 @@ impl Clipboard {
             }
             std::thread::sleep(PUMP_INTERVAL);
         }
+    }
+
+    /// Presses of the hotkey during a flip are dropped.
+    fn is_hotkey(&self, event: &Event) -> bool {
+        match event {
+            Event::KeyPress(_) | Event::KeyRelease(_) => true,
+            Event::ClientMessage(e) if e.type_ == self.x.atoms.KEYFLIP_COMMAND => {
+                let command = e.data.as_data32()[0];
+                command == Command::Flip as u32 || command == Command::Released as u32
+            }
+            _ => false,
+        }
+    }
+
+    /// Waits for a command posted by another `keyflip` process.
+    pub fn wait_for_command(&mut self, command: u32, timeout: Duration) -> bool {
+        let message = self.x.atoms.KEYFLIP_COMMAND;
+        self.pump(timeout, |_, event| match event {
+            Some(Event::ClientMessage(e)) if e.type_ == message && e.data.as_data32()[0] == command => {
+                Some(())
+            }
+            _ => None,
+        })
+        .is_some()
     }
 
     /// Waits, while still serving the clipboard.

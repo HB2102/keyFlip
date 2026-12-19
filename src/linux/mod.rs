@@ -1,13 +1,18 @@
-//! The Linux app (X11): a process without windows, blocked on the X11
-//! connection. It only wakes up for the global hotkey, tray commands, focus
-//! changes and clipboard requests; there are no timers while idle.
+//! The Linux app: a process without windows, blocked on the X11 connection. It
+//! only wakes up for the global hotkey, tray commands, focus changes and
+//! clipboard requests; there are no timers while idle.
+//!
+//! On GNOME's Wayland sessions it is connected to XWayland, and `gnome` takes
+//! care of what Wayland doesn't let X11 apps do.
 
 mod autostart;
 mod clipboard;
 mod desktop;
 mod gamemode;
+mod gnome;
 mod keyboard;
 mod tray;
+mod uinput;
 mod x11;
 
 use std::ffi::OsString;
@@ -25,6 +30,8 @@ use crate::config::{self, Config};
 use crate::hotkey::Hotkey;
 use crate::log;
 use clipboard::Clipboard;
+use desktop::{Input, X11Input};
+use gnome::Gnome;
 use keyboard::Keyboard;
 use tray::Tray;
 use x11::{Error, X};
@@ -35,6 +42,7 @@ Usage: keyflip [OPTION]
 Without an option, KeyFlip starts in the background. These options control the
 KeyFlip that is already running:
 
+  --flip        do what the hotkey does
   --pause       pause, or resume if it is paused
   --reload      re-read the settings and keyboard layouts
   --quit        exit
@@ -53,14 +61,28 @@ enum Command {
     OpenLogFolder,
     About,
     Exit,
+    Flip,
+    /// All keys are up again; see `Gnome::wait_for_release`.
+    Released,
 }
 
 impl Command {
     fn from_number(number: u32) -> Option<Command> {
         use Command::*;
-        [TogglePause, ToggleAutostart, OpenSettings, ReloadSettings, ReloadAll, OpenLogFolder, About, Exit]
-            .into_iter()
-            .find(|&command| command as u32 == number)
+        [
+            TogglePause,
+            ToggleAutostart,
+            OpenSettings,
+            ReloadSettings,
+            ReloadAll,
+            OpenLogFolder,
+            About,
+            Exit,
+            Flip,
+            Released,
+        ]
+        .into_iter()
+        .find(|&command| command as u32 == number)
     }
 }
 
@@ -71,6 +93,8 @@ struct App {
     keyboard: Keyboard,
     clipboard: Clipboard,
     tray: Tray,
+    /// Set in a Wayland session.
+    gnome: Option<Gnome>,
     /// The focused window, whose fullscreen state we watch.
     active: Window,
     /// We currently receive the hotkey.
@@ -90,15 +114,22 @@ impl App {
     fn sync_hotkey(&mut self) {
         let want = !self.paused && !self.suspended;
         if want && !self.registered {
-            self.registered = self.keyboard.grab(&self.x, &self.hotkey);
+            self.registered = match &self.gnome {
+                Some(gnome) => gnome.add_shortcuts(&self.hotkey),
+                None => self.keyboard.grab(&self.x, &self.hotkey),
+            };
             if !self.registered && !self.warned {
                 self.warned = true;
                 let hotkey = self.hotkey.display();
-                log!("hotkey {hotkey} is already in use by another app");
+                let problem = match self.gnome {
+                    Some(_) => "could not be added to GNOME's shortcuts",
+                    None => "is already used by another app",
+                };
+                log!("hotkey {hotkey} {problem}");
                 let settings = config::path();
                 notify(
                     "KeyFlip: hotkey unavailable",
-                    &format!("{hotkey} is already used by another app. Choose another hotkey in {}", settings.display()),
+                    &format!("{hotkey} {problem}. Choose another hotkey in {}", settings.display()),
                 );
             }
         } else if !want {
@@ -109,7 +140,10 @@ impl App {
 
     fn release_hotkey(&mut self) {
         if self.registered {
-            self.keyboard.ungrab(&self.x);
+            match &self.gnome {
+                Some(gnome) => gnome.remove_shortcuts(),
+                None => self.keyboard.ungrab(&self.x),
+            }
             self.registered = false;
         }
     }
@@ -135,9 +169,14 @@ impl App {
                     log!("layouts changed: {}", keyboard.summary());
                 }
                 // Key codes may have moved, so the hotkey is grabbed again.
-                self.release_hotkey();
+                let grab_again = self.gnome.is_none();
+                if grab_again {
+                    self.release_hotkey();
+                }
                 self.keyboard = keyboard;
-                self.sync_hotkey();
+                if grab_again {
+                    self.sync_hotkey();
+                }
             }
             Err(e) => log!("cannot read the keyboard layouts: {e}"),
         }
@@ -177,7 +216,15 @@ impl App {
             log!("hotkey ignored: Ctrl+C would stop the program running in this terminal");
             return;
         }
-        desktop::run(&self.x, &mut self.clipboard, &self.keyboard, &self.hotkey, &self.config);
+        let mut x11_input;
+        let input: &mut dyn Input = match &mut self.gnome {
+            Some(gnome) => gnome,
+            None => {
+                x11_input = X11Input::new(&self.x, &self.keyboard, &self.hotkey);
+                &mut x11_input
+            }
+        };
+        desktop::run(input, &mut self.clipboard, &self.keyboard.mapping, &self.config);
     }
 
     /// Returns false when KeyFlip should exit.
@@ -215,6 +262,8 @@ impl App {
                 ),
             ),
             Command::Exit => return false,
+            Command::Flip if !self.paused && !self.suspended => self.run_hotkey(),
+            Command::Flip | Command::Released => {}
         }
         true
     }
@@ -300,13 +349,26 @@ fn notify(title: &str, text: &str) {
     );
 }
 
-/// Wayland doesn't let apps grab hotkeys or simulate keys.
 fn is_wayland() -> bool {
     match std::env::var("XDG_SESSION_TYPE").as_deref() {
         Ok("wayland") => true,
         Ok("x11") => false,
         _ => std::env::var_os("WAYLAND_DISPLAY").is_some(),
     }
+}
+
+/// Connects to what a Wayland session needs. `None` on X11.
+fn wayland_support() -> Result<Option<Gnome>, Error> {
+    if !is_wayland() {
+        return Ok(None);
+    }
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    if !desktop.split(':').any(|name| name.eq_ignore_ascii_case("GNOME")) {
+        return Err("On Wayland, KeyFlip supports only GNOME so far. \
+                    Log out and choose an X11 (Xorg) session on the login screen."
+            .into());
+    }
+    Ok(Some(Gnome::new()?))
 }
 
 /// `keyflip --pause` and friends: passes a command to the running KeyFlip.
@@ -322,20 +384,18 @@ fn control(command: Command) -> Result<(), Error> {
 }
 
 fn start(autostarted: bool) -> Result<(), Error> {
-    if is_wayland() {
-        let text = "This is a Wayland session, which KeyFlip does not support yet. \
-                    Log out and choose an X11 (Xorg) session on the login screen.";
-        if !autostarted {
-            let _ = std::process::Command::new("notify-send").args(["KeyFlip", text]).status();
-        }
-        return Err(text.into());
-    }
     let x = Rc::new(X::connect()?);
     if !x.acquire_single_instance()? {
         println!("KeyFlip is already running.");
         return Ok(());
     }
-    log!("KeyFlip {} starting", env!("CARGO_PKG_VERSION"));
+    let gnome = wayland_support().inspect_err(|e| {
+        if !autostarted {
+            let _ = std::process::Command::new("notify-send").args(["KeyFlip", &e.to_string()]).status();
+        }
+    })?;
+    let session = if gnome.is_some() { "GNOME on Wayland" } else { "X11" };
+    log!("KeyFlip {} starting ({session})", env!("CARGO_PKG_VERSION"));
     x.listen()?;
 
     let loaded = config::load();
@@ -355,6 +415,7 @@ fn start(autostarted: bool) -> Result<(), Error> {
         config: loaded.config,
         hotkey,
         keyboard,
+        gnome,
         active: NONE,
         registered: false,
         paused: false,
@@ -381,6 +442,8 @@ pub fn main() -> ExitCode {
     for arg in std::env::args().skip(1) {
         match arg.as_str() {
             "--autostart" => autostarted = true,
+            "--flip" => command = Some(Command::Flip),
+            "--released" => command = Some(Command::Released),
             "--pause" => command = Some(Command::TogglePause),
             "--reload" => command = Some(Command::ReloadAll),
             "--quit" => command = Some(Command::Exit),
