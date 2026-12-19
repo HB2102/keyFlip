@@ -10,7 +10,7 @@ Persian ⇄ English, for Windows and Linux
 [![Latest release](https://img.shields.io/github/v/release/HB2102/keyFlip?color=2563eb)](https://github.com/HB2102/keyFlip/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/HB2102/keyFlip/total?color=2563eb)](https://github.com/HB2102/keyFlip/releases)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-2563eb)
-![Linux with X11 or GNOME Wayland](https://img.shields.io/badge/Linux-X11%20%7C%20GNOME%20Wayland-2563eb)
+![Linux: .deb and .tar.gz](https://img.shields.io/badge/Linux-.deb%20%7C%20.tar.gz-2563eb)
 [![MIT license](https://img.shields.io/badge/license-MIT-2563eb)](LICENSE)
 
 ### ⬇ Download for [Windows](https://github.com/HB2102/keyFlip/releases/latest/download/KeyFlip-Setup.exe) · [Ubuntu / Mint / Debian](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb) · [other Linux](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip-linux-x86_64.tar.gz)
@@ -47,7 +47,7 @@ the text with what you meant *and* switches the keyboard layout, so you can keep
 | **Ubuntu, Mint, Debian** | [keyflip_amd64.deb](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb) | `sudo apt install ./keyflip_amd64.deb` |
 | **Other Linux** | [keyflip-linux-x86_64.tar.gz](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip-linux-x86_64.tar.gz) | Unpack, run `./keyflip/install.sh` |
 
-On Linux, KeyFlip runs on X11 and on GNOME with Wayland, [see below](#linux). Older versions are on the
+Not sure which Linux file you need? [See the list below](#linux). Older versions are on the
 [releases page](https://github.com/HB2102/keyFlip/releases).
 
 ### Windows
@@ -93,13 +93,18 @@ then delete `keyflip.exe` and the folder `%APPDATA%\KeyFlip`.
 
 Requires a 64-bit PC, with both an English and a Persian layout added in your keyboard settings.
 
-| Session (`echo $XDG_SESSION_TYPE`) | Supported |
-|---|---|
-| `x11`: Linux Mint, Xfce, MATE and others | Yes |
-| `wayland` with GNOME: Ubuntu, Fedora Workstation | Yes, [with some differences](#gnome-on-wayland) |
-| `wayland` with KDE, Sway, Hyprland, … | Not yet. Choose an X11 session on the login screen if there is one |
+| Your Linux | Package | Supported |
+|---|---|---|
+| **Ubuntu**, **Debian** with GNOME | [`.deb`](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb) | Yes |
+| **Linux Mint**, Xubuntu, Ubuntu MATE | [`.deb`](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb) | Yes |
+| **Fedora Workstation**, **Arch**, **openSUSE** and others with GNOME, Xfce, Cinnamon or MATE | [`.tar.gz`](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip-linux-x86_64.tar.gz) | Yes |
+| **KDE Plasma** on any distribution (Kubuntu, Fedora KDE, …) | [`.deb`](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb) or [`.tar.gz`](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip-linux-x86_64.tar.gz) | Only in an X11 session |
+| Sway, Hyprland and other Wayland-only desktops | – | Not yet |
 
-**Ubuntu, Linux Mint, Debian:**
+GNOME works with both X11 and Wayland; Wayland has [some differences](#gnome-on-wayland). To see which
+one you are using, run `echo $XDG_SESSION_TYPE`.
+
+**`.deb` (Ubuntu, Linux Mint, Debian):**
 
 ```bash
 wget https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb
@@ -108,7 +113,8 @@ sudo apt install ./keyflip_amd64.deb
 
 Then start **KeyFlip** from the applications menu.
 
-**Any other distribution** (installs into your home folder; asks for `sudo` only on Wayland):
+**`.tar.gz` (any other distribution):** installs into your home folder and asks for `sudo` only on
+Wayland.
 
 ```bash
 wget https://github.com/HB2102/keyFlip/releases/latest/download/keyflip-linux-x86_64.tar.gz

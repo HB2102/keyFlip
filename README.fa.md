@@ -38,7 +38,7 @@
 | **اوبونتو، مینت، دبیان** | [keyflip_amd64.deb](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb) | `sudo apt install ./keyflip_amd64.deb` |
 | **بقیه‌ی لینوکس‌ها** | [keyflip-linux-x86_64.tar.gz](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip-linux-x86_64.tar.gz) | از حالت فشرده دربیاور و `./keyflip/install.sh` را اجرا کن |
 
-روی لینوکس با X11 و با GNOME روی Wayland کار می‌کند؛ [پایین‌تر](#لینوکس) توضیح داده شده. نسخه‌های قبلی در [صفحه‌ی Releases](https://github.com/HB2102/keyFlip/releases) هستند.
+نمی‌دانی کدام فایل لینوکس به دردت می‌خورد؟ [جدول پایین‌تر](#لینوکس) را ببین. نسخه‌های قبلی در [صفحه‌ی Releases](https://github.com/HB2102/keyFlip/releases) هستند.
 
 ### ویندوز
 
@@ -61,13 +61,17 @@
 
 به یک سیستم ۶۴ بیتی نیاز دارد. زبان انگلیسی و فارسی هر دو باید در تنظیمات کیبورد اضافه شده باشند.
 
-با دستور `echo $XDG_SESSION_TYPE` می‌توانی ببینی نشستت کدام است:
+| لینوکس تو | بسته | پشتیبانی |
+|---|---|---|
+| **اوبونتو** و **دبیان** با GNOME | [`.deb`](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb) | بله |
+| **لینوکس مینت**، Xubuntu و Ubuntu MATE | [`.deb`](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb) | بله |
+| **فدورا**، **آرچ**، **openSUSE** و بقیه، با GNOME، Xfce، Cinnamon یا MATE | [`.tar.gz`](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip-linux-x86_64.tar.gz) | بله |
+| **KDE Plasma** روی هر توزیعی (مثل Kubuntu) | [`.deb`](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb) یا [`.tar.gz`](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip-linux-x86_64.tar.gz) | فقط در نشست X11 |
+| Sway، Hyprland و دسکتاپ‌های مشابه | – | هنوز نه |
 
-- **X11** (مثل لینوکس مینت، Xfce و MATE): کار می‌کند.
-- **Wayland با GNOME** (مثل اوبونتو و فدورا): کار می‌کند، با چند تفاوت که پایین‌تر آمده.
-- **Wayland با KDE، Sway و بقیه:** هنوز نه. اگر در صفحه‌ی ورود گزینه‌ی X11 داری، آن را انتخاب کن.
+GNOME هم با X11 کار می‌کند و هم با Wayland؛ Wayland [چند تفاوت](#gnome-روی-wayland) دارد. با دستور `echo $XDG_SESSION_TYPE` می‌توانی ببینی کدام را داری.
 
-**اوبونتو، مینت و دبیان:** بعد از نصب، KeyFlip را از منوی برنامه‌ها اجرا کن.
+**بسته‌ی `.deb` (اوبونتو، مینت و دبیان):** بعد از نصب، KeyFlip را از منوی برنامه‌ها اجرا کن.
 
 </div>
 
@@ -78,7 +82,7 @@ sudo apt install ./keyflip_amd64.deb
 
 <div dir="rtl">
 
-**بقیه‌ی توزیع‌ها** (فقط روی Wayland یک بار `sudo` می‌خواهد):
+**بسته‌ی `.tar.gz` (بقیه‌ی توزیع‌ها):** فقط روی Wayland یک بار `sudo` می‌خواهد.
 
 </div>
 
