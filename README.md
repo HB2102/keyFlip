@@ -13,7 +13,7 @@ Persian ⇄ English, for Windows and Linux
 ![Linux with X11](https://img.shields.io/badge/Linux-X11-2563eb)
 [![MIT license](https://img.shields.io/badge/license-MIT-2563eb)](LICENSE)
 
-### ⬇ Download for [Windows](https://github.com/HB2102/keyFlip/releases/latest/download/KeyFlip-Setup.exe) · [Ubuntu / Mint / Debian](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb) · [other Linux](#linux)
+### ⬇ Download for [Windows](https://github.com/HB2102/keyFlip/releases/latest/download/KeyFlip-Setup.exe) · [Ubuntu / Mint / Debian](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb) · [other Linux](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip-linux-x86_64.tar.gz)
 
 [Install](#install) · [Usage](#usage) · [Settings](#settings) · [FAQ](#faq) · [Build](#build-from-source) · [**راهنمای فارسی**](README.fa.md)
 
@@ -39,6 +39,16 @@ the text with what you meant *and* switches the keyboard layout, so you can keep
   *Persian* layout.
 
 ## Install
+
+| Your system | Download | How to install |
+|---|---|---|
+| **Windows** 10 / 11 | [KeyFlip-Setup.exe](https://github.com/HB2102/keyFlip/releases/latest/download/KeyFlip-Setup.exe) | Open it and follow the steps |
+| **Windows**, portable | [keyflip.exe](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip.exe) | Nothing to install, just run it |
+| **Ubuntu, Mint, Debian** | [keyflip_amd64.deb](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb) | `sudo apt install ./keyflip_amd64.deb` |
+| **Other Linux** | [keyflip-linux-x86_64.tar.gz](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip-linux-x86_64.tar.gz) | Unpack, run `./keyflip/install.sh` |
+
+Linux needs an X11 session, [see below](#linux). Older versions are on the
+[releases page](https://github.com/HB2102/keyFlip/releases).
 
 ### Windows
 

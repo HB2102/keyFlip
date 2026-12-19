@@ -6,7 +6,7 @@
 
 **با زبان اشتباه تایپ کردی؟ با یک کلید میانبر درستش کن.**
 
-### ⬇ دانلود برای [ویندوز](https://github.com/HB2102/keyFlip/releases/latest/download/KeyFlip-Setup.exe) · [اوبونتو / مینت / دبیان](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb) · [بقیه‌ی لینوکس‌ها](#لینوکس)
+### ⬇ دانلود برای [ویندوز](https://github.com/HB2102/keyFlip/releases/latest/download/KeyFlip-Setup.exe) · [اوبونتو / مینت / دبیان](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb) · [بقیه‌ی لینوکس‌ها](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip-linux-x86_64.tar.gz)
 
 [English](README.md)
 
@@ -30,6 +30,15 @@
 - **حفظ کلیپ‌بورد:** هر چیزی که قبلاً کپی کرده بودی، حتی عکس، سر جایش برمی‌گردد.
 
 ## نصب
+
+| سیستم | دانلود | روش نصب |
+|---|---|---|
+| **ویندوز** ۱۰ و ۱۱ | [KeyFlip-Setup.exe](https://github.com/HB2102/keyFlip/releases/latest/download/KeyFlip-Setup.exe) | بازش کن و مراحل را جلو برو |
+| **ویندوز**، بدون نصب | [keyflip.exe](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip.exe) | فقط اجرایش کن |
+| **اوبونتو، مینت، دبیان** | [keyflip_amd64.deb](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip_amd64.deb) | `sudo apt install ./keyflip_amd64.deb` |
+| **بقیه‌ی لینوکس‌ها** | [keyflip-linux-x86_64.tar.gz](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip-linux-x86_64.tar.gz) | از حالت فشرده دربیاور و `./keyflip/install.sh` را اجرا کن |
+
+روی لینوکس به نشست X11 نیاز داری؛ [پایین‌تر](#لینوکس) توضیح داده شده. نسخه‌های قبلی در [صفحه‌ی Releases](https://github.com/HB2102/keyFlip/releases) هستند.
 
 ### ویندوز
 
