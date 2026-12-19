@@ -1,218 +1,245 @@
+<div align="center">
+
+<img src="assets/keyflip.png" width="96" alt="KeyFlip icon">
+
 # KeyFlip
 
-**Fix text typed with the wrong keyboard layout — Persian ⇄ English — with one hotkey.**
+**Typed in the wrong keyboard layout? Fix it with one hotkey.**<br>
+Persian ⇄ English, for Windows
 
-You type `sghl o,fd` because the layout was still on English, when you meant `سلام خوبی`.
-Or you type `اثممخ` when you meant `hello`. Select the text (or don't select anything) and
-press **Win+Alt+Space**: KeyFlip replaces it with what you meant and switches the window's
-keyboard layout to the right language so you can keep typing.
+[![Latest release](https://img.shields.io/github/v/release/HB2102/keyFlip?color=2563eb)](https://github.com/HB2102/keyFlip/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/HB2102/keyFlip/total?color=2563eb)](https://github.com/HB2102/keyFlip/releases)
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-2563eb)
+[![MIT license](https://img.shields.io/badge/license-MIT-2563eb)](LICENSE)
 
-![KeyFlip demo](docs/demo.gif) <!-- TODO: record a demo GIF -->
+### [⬇ Download the installer](https://github.com/HB2102/keyFlip/releases/latest/download/KeyFlip-Setup.exe)
 
-- Tiny native Windows app: a single portable `.exe` (~500 KB), no installer, no runtime.
-- Invisible: only a tray icon. Starts with Windows, no admin rights, no popups.
-- **0% CPU and ~1–2 MB RAM when idle**: it sits blocked in the Win32 message loop and only
-  wakes up for its hotkey.
-- **Not a keylogger**: it never hooks or records the keyboard. It only reacts to its own
-  registered hotkey.
-- Gets out of the way of games: the hotkey is released while a fullscreen app is in front.
-- Your clipboard is restored after every conversion, and the converted text is kept out of
-  clipboard history (Win+V).
+[Install](#install) · [Usage](#usage) · [Settings](#settings) · [FAQ](#faq) · [Build](#build-from-source) · [**راهنمای فارسی**](README.fa.md)
 
-## Download and run
+<img src="docs/demo.svg" width="720" alt="The selected text “sghl o,fd” becomes “سلام خوبی” after pressing Win+Alt+Space">
 
-1. Download `keyflip.exe` from the [Releases](../../releases) page.
-2. Put it anywhere (for example `%LOCALAPPDATA%\Programs\KeyFlip\`) and run it.
+</div>
 
-That's it. A small icon appears in the notification area and KeyFlip is added to
-*Start with Windows* (you can turn that off in the tray menu). Running it a second time does
-nothing — only one instance runs at a time.
+You meant `سلام خوبی`, but the layout was still on English and you got `sghl o,fd`.
+Or you meant `hello` and got `اثممخ`. Don't retype it: press **Win+Alt+Space**. KeyFlip replaces
+the text with what you meant *and* switches the keyboard layout, so you can keep typing.
 
-> Windows SmartScreen may warn about an unknown publisher the first time, because the exe
-> isn't code-signed. Choose *More info → Run anyway*, or build it yourself (see below).
+## Features
+
+- **One hotkey, both directions.** KeyFlip works out which way to convert.
+- **No selection needed.** With nothing selected, it fixes the last word you typed.
+- **Invisible.** Just a tray icon. No windows, no administrator rights.
+- **Light.** An exe of about 0.5 MB that uses 0% CPU and about 2 MB of memory when idle.
+- **Private.** No keyboard hook, no keystroke logging, no network access.
+- **Game friendly.** The hotkey is released while a fullscreen app is in front.
+- **Clipboard safe.** Whatever you had copied is restored, images included.
+- **Matches your keyboard.** It reads the layouts installed on your PC, both *Persian (Standard)*
+  and the older *Persian*.
+
+## Install
+
+Requires 64-bit Windows 10 (1809 or later) or Windows 11.
+
+### Installer (recommended)
+
+1. Download [**KeyFlip-Setup.exe**](https://github.com/HB2102/keyFlip/releases/latest/download/KeyFlip-Setup.exe).
+2. Open it and follow the steps. Keep *Start KeyFlip with Windows* ticked if you want it always on.
+3. Look for the KeyFlip icon next to the clock. It may be behind the **^** arrow.
+
+> [!NOTE]
+> Windows may show a blue *"Windows protected your PC"* screen, because KeyFlip is not
+> code-signed. Choose **More info → Run anyway**. You can check the download against
+> `SHA256SUMS.txt` on the [release page](https://github.com/HB2102/keyFlip/releases/latest),
+> or [build it yourself](#build-from-source).
+
+### From PowerShell
+
+```powershell
+Invoke-WebRequest https://github.com/HB2102/keyFlip/releases/latest/download/KeyFlip-Setup.exe -OutFile "$env:TEMP\KeyFlip-Setup.exe"
+& "$env:TEMP\KeyFlip-Setup.exe"
+```
+
+Add `/VERYSILENT` to the second line to install without any questions.
+
+### Portable
+
+Download [**keyflip.exe**](https://github.com/HB2102/keyFlip/releases/latest/download/keyflip.exe),
+put it in a permanent folder and run it. On its first run it turns on *Start with Windows*;
+you can switch that off in the tray menu.
+
+### Update or uninstall
+
+- **Update:** run the new installer. It closes KeyFlip, replaces it and keeps your settings.
+- **Uninstall:** *Windows Settings → Apps → KeyFlip → Uninstall*.
+- **Portable version:** untick *Start with Windows* in the tray menu, choose *Exit*, then delete
+  `keyflip.exe` and the folder `%APPDATA%\KeyFlip`.
 
 ## Usage
 
-| You have… | Do this | Result |
+| Situation | What to do | Result |
 |---|---|---|
-| Selected text typed in the wrong layout | Press **Win+Alt+Space** | The selection is converted and the layout switches |
-| Just typed a wrong word (nothing selected) | Press **Win+Alt+Space** | The word before the cursor is converted |
+| A sentence is in the wrong layout | Select it, press **Win+Alt+Space** | The selection is converted |
+| You just typed a wrong word | Press **Win+Alt+Space** | The word before the cursor is converted |
 
-The direction is detected automatically: mostly Latin letters → converted to Persian, mostly
-Persian letters → converted to English. Spaces, line breaks, digits, emoji and anything else
-that isn't on the keyboard pass through unchanged.
+Mostly Latin letters are converted to Persian, and mostly Persian letters to English. Spaces, line
+breaks and emoji stay as they are. Persian digits become English digits when converting to English.
 
-KeyFlip reads your **installed** Persian layout (Persian *Standard*/ISIRI 9147 or the legacy
-*Persian* layout) to build its character table, so it matches exactly what your keyboard
-produces. If no Persian layout is installed it falls back to built-in tables.
+Click the tray icon for the menu:
 
-### Tray menu
-
-Right-click (or left-click) the tray icon:
-
-- **Pause / Resume** — releases the hotkey until you resume.
-- **Start with Windows** — adds/removes KeyFlip in
-  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (no admin needed).
-- **Open settings** — opens `config.toml` in your editor.
-- **Reload settings & layouts** — re-reads the settings and the installed keyboard layouts.
-- **Open log folder**, **About**, **Exit**.
+| Item | What it does |
+|---|---|
+| **Pause / Resume** | Releases the hotkey until you resume |
+| **Start with Windows** | Turns automatic start on or off |
+| **Open settings** | Opens `config.toml` in your editor |
+| **Reload settings & layouts** | Use it after installing another keyboard layout |
+| **Open log folder** | Errors and events only, never your text |
+| **About** / **Exit** | Version and detected layouts / quit |
 
 ## Settings
 
-Settings live in `%APPDATA%\KeyFlip\config.toml`, created with comments on first run.
-They are re-read every time you open the tray menu. If the file is broken, KeyFlip keeps
-running with the defaults and writes the error to the log.
+Choose *Open settings* in the tray menu, edit, save, and open the tray menu once more to apply.
+The file is `%APPDATA%\KeyFlip\config.toml`.
 
-```toml
-hotkey = "Win+Alt+Space"       # modifiers: Ctrl, Alt, Shift, Win; key: A-Z, 0-9, F1-F24, Space, Pause, ...
-no_selection = "last_word"      # "last_word" or "nothing"
-switch_layout = true            # switch the window's layout after converting
-disable_in_fullscreen = true    # don't grab the hotkey while a fullscreen app/game is in front
-excluded_apps = []              # e.g. ["valorant.exe", "cs2.exe"]
-# english_layout = "00000409"   # optional KLID override
-# persian_layout = "00050429"   # optional KLID override ("00000429" = legacy Persian)
+| Setting | Default | Meaning |
+|---|---|---|
+| `hotkey` | `"Win+Alt+Space"` | `Ctrl`, `Alt`, `Shift`, `Win` plus a key: `A`–`Z`, `0`–`9`, `F1`–`F24`, `Space`, `Pause`, … |
+| `no_selection` | `"last_word"` | With nothing selected: `"last_word"` or `"nothing"` |
+| `switch_layout` | `true` | Switch the keyboard layout after converting |
+| `disable_in_fullscreen` | `true` | Release the hotkey while a fullscreen app is in front |
+| `excluded_apps` | `[]` | Programs that always keep the hotkey, e.g. `["cs2.exe"]` |
+| `english_layout`, `persian_layout` | automatic | Pick a layout by its ID if you have several, e.g. `"00050429"` |
+
+A mistake in this file never stops KeyFlip: it uses the defaults and writes the error to the log.
+
+## FAQ
+
+<details>
+<summary><b>Nothing happens when I press the hotkey</b></summary>
+
+- Is the tray icon there, and not dimmed (paused)?
+- Does another program use the same hotkey? KeyFlip shows one notification when that happens.
+  Choose another `hotkey` in the settings.
+- Is the window running as administrator? Windows does not let normal programs send keys to it.
+  KeyFlip never asks for administrator rights, so it cannot work there.
+- Is a fullscreen app in front? See `disable_in_fullscreen`.
+- Still stuck? *Open log folder* shows what happened. You can also
+  [open an issue](https://github.com/HB2102/keyFlip/issues).
+
+</details>
+
+<details>
+<summary><b>Is it a keylogger?</b></summary>
+
+No. KeyFlip installs no keyboard hook, so it cannot see what you type. Windows wakes it only when
+you press its hotkey, and it then reads only the text it is about to convert. It makes no network
+connections, and your text is never written to the log.
+
+</details>
+
+<details>
+<summary><b>Do I have to close it before playing a game?</b></summary>
+
+No. The hotkey is released while a fullscreen app is in front and comes back afterwards. For games
+in a window, add the program to `excluded_apps`.
+
+</details>
+
+<details>
+<summary><b>Why is the wrong text in my clipboard history (Win+V)?</b></summary>
+
+KeyFlip reads the selection by pressing Ctrl+C for you, so the app you are in may add the original
+text to the history. The converted text is kept out of it.
+
+</details>
+
+<details>
+<summary><b>The last word isn't converted in some apps</b></summary>
+
+To find the last word, KeyFlip selects back to the start of the line with Shift+Home. Some programs,
+such as terminals, don't support that. Select the text yourself there.
+
+</details>
+
+## Roadmap
+
+- [ ] More language pairs. The conversion code already works from a table built out of two
+      installed layouts, but Persian and English are currently fixed.
+- [ ] Smarter direction detection using a dictionary.
+
+Ideas and bug reports are welcome in the [issues](https://github.com/HB2102/keyFlip/issues).
+Changes in each version are listed in the [changelog](CHANGELOG.md).
+
+## Build from source
+
+KeyFlip is written in [Rust](https://rustup.rs) and depends only on `windows`, `serde` and `toml`.
+Install Rust and the
+[Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
+(*Desktop development with C++*), then:
+
+```powershell
+git clone https://github.com/HB2102/keyFlip.git
+cd keyFlip
+cargo test
+cargo build --release     # target\release\keyflip.exe
 ```
 
-### Changing the hotkey
+To build the installer as well, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run:
 
-Edit `hotkey` in the settings, e.g. `hotkey = "Win+Shift+F"` or `hotkey = "Pause"`, then open
-the tray menu (or click *Reload settings & layouts*). The tooltip of the tray icon shows the
-active hotkey.
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\package.ps1     # everything goes to dist\
+```
 
-If another program already uses the combination, KeyFlip shows **one** notification asking you
-to pick another hotkey — that is the only notification it ever shows. (Some launchers and
-quick-entry windows use Ctrl+Alt+Space, which is why KeyFlip defaults to Win+Alt+Space.)
-
-## Game mode
-
-A registered hotkey costs nothing while idle, but Windows delivers that key combination to
-KeyFlip instead of the active program. So KeyFlip **releases the hotkey** whenever:
-
-- the foreground window is fullscreen on its monitor (exclusive or borderless fullscreen,
-  including a browser in F11 fullscreen), or
-- the foreground program is listed in `excluded_apps`.
-
-As soon as you switch back to a normal window, the hotkey is active again. This is driven by
-Windows foreground-change events — there is no polling. If a window goes fullscreen *after*
-it became active, the first press of the hotkey is passed through to it and KeyFlip steps
-aside. Set `disable_in_fullscreen = false` to keep the hotkey in fullscreen apps.
-
-You never need to quit KeyFlip before playing: it installs no keyboard hook and injects
-nothing into other processes, which is also why it doesn't trigger anti-cheat software.
-
-## Limitations
-
-- **Windows running as administrator**: Windows doesn't let a normal program send keys to an
-  elevated window (UIPI). In such windows the hotkey does nothing (it is logged). KeyFlip
-  deliberately never asks for admin rights.
-- **Clipboard history**: KeyFlip copies the selection with Ctrl+C, so the *original* (wrong)
-  text is put on the clipboard by the target app and may appear in Win+V history. The
-  converted text KeyFlip pastes is marked to stay out of history and cloud sync, and your
-  previous clipboard content (text, images, files…) is restored afterwards.
-- **Last word**: KeyFlip selects from the cursor to the start of the line to find the last
-  word. Apps where Shift+Home doesn't select text (some terminals) can only convert a selection.
-- Only Persian ⇄ English for now.
-
-## Privacy
-
-- No keystroke logging, no keyboard hooks. KeyFlip only sees the text you ask it to convert,
-  for the fraction of a second it takes to convert it.
-- No network access at all.
-- The log file (`%APPDATA%\KeyFlip\keyflip.log`, max 256 KB) contains errors and events only,
-  never the converted text.
-
-## Troubleshooting
-
-- Look at the log: tray menu → *Open log folder*.
-- For a step-by-step trace, start KeyFlip with the environment variable `KEYFLIP_DEBUG=1`
-  (the trace contains lengths and timings, never text):
-
-  ```powershell
-  $env:KEYFLIP_DEBUG = "1"; Start-Process .\keyflip.exe
-  ```
-
-## Uninstall
-
-Tray menu → uncheck *Start with Windows* → *Exit*. Delete `keyflip.exe` and the folder
-`%APPDATA%\KeyFlip`.
-
-## Building from source
-
-KeyFlip is written in Rust and uses the official [`windows`](https://crates.io/crates/windows)
-crate. Dependencies: `windows`, `serde`, `toml`.
-
-### With the MSVC toolchain (recommended)
-
-1. Install [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
-   with the *Desktop development with C++* workload.
-2. Install Rust from [rustup.rs](https://rustup.rs) (the default `x86_64-pc-windows-msvc`).
-3. Build:
-
-   ```powershell
-   cargo build --release
-   ```
-
-The exe is `target\release\keyflip.exe`. Run the tests with `cargo test`.
-
-### With the GNU toolchain (no Visual Studio)
-
-The `windows` crate links DLL imports with `raw-dylib`, which on the GNU toolchain needs a
-`dlltool` and a linker that understands LLVM import libraries. `.cargo/config.toml` already
-selects `rust-lld` for the GNU target; you also need LLVM's dlltool:
+<details>
+<summary><b>Building without Visual Studio (GNU toolchain)</b></summary>
 
 ```powershell
 rustup toolchain install stable-x86_64-pc-windows-gnu
 rustup default stable-x86_64-pc-windows-gnu
 rustup component add llvm-tools
-# llvm-ar acts as llvm-dlltool when it is called "dlltool"
+# The windows crate needs a dlltool; llvm-ar acts as one when it has that name
 Copy-Item "$(rustc --print sysroot)\lib\rustlib\x86_64-pc-windows-gnu\bin\llvm-ar.exe" "$env:USERPROFILE\.cargo\bin\dlltool.exe"
 cargo build --release
 ```
 
-### Icons
+</details>
 
-The icons in `assets/` are generated by `tools/make_icons.py` (needs Python and Pillow).
-`build.rs` embeds the app icon, version information and the application manifest into the
-exe by writing a `.res` file directly — no resource compiler needed.
+<details>
+<summary><b>How it works</b></summary>
 
-### Releases
+1. `RegisterHotKey` asks Windows to report the hotkey. Until then the process sleeps.
+2. KeyFlip saves the clipboard and waits for you to release the keys.
+3. It sends Ctrl+C. If nothing was selected, it selects the last word and copies that.
+4. It converts the text with a table built from your installed layouts (`ToUnicodeEx`).
+5. It pastes the result with Ctrl+V and asks the window to switch its layout.
+6. It restores the clipboard.
 
-Pushing a tag such as `v0.1.0` runs `.github/workflows/release.yml`, which tests, builds
-the release exe and attaches it to a GitHub Release.
+| File | Contents |
+|---|---|
+| `src/convert.rs` | Conversion and direction detection, with no Windows dependency |
+| `src/flip.rs` | The steps above |
+| `src/layouts.rs` | Finding, reading and switching keyboard layouts |
+| `src/gamemode.rs` | Releasing the hotkey for fullscreen and excluded apps |
+| `src/main.rs`, `src/tray.rs` | Message loop, tray icon and menu |
+| `installer/keyflip.iss` | Installer |
 
-## How it works
+</details>
 
-1. `RegisterHotKey` — Windows posts `WM_HOTKEY`; nothing runs until then.
-2. Save the clipboard, wait until the hotkey's keys are released.
-3. `SendInput` Ctrl+C; wait (≤300 ms) for the clipboard sequence number to change. If nothing
-   was selected, select the last word (Shift+Home, copy, Shift+Right to shrink, verify).
-4. Convert with the table built from the installed layouts via `ToUnicodeEx`.
-5. Put the result on the clipboard (excluded from history), `SendInput` Ctrl+V, post
-   `WM_INPUTLANGCHANGEREQUEST` to switch the layout.
-6. Restore the original clipboard.
+<details>
+<summary><b>Publishing a new version</b></summary>
 
-Source layout: `src/convert.rs` (pure conversion + tests), `flip.rs` (the hotkey operation),
-`clipboard.rs`, `input.rs`, `layouts.rs`, `hotkey.rs`, `gamemode.rs`, `tray.rs`,
-`autostart.rs`, `config.rs`, `log.rs`, `wait.rs`, `main.rs`.
+1. Change `version` in `Cargo.toml` and run `cargo build`, which updates `Cargo.lock`.
+2. Add a section for the version to `CHANGELOG.md`.
+3. Commit, then push a matching tag:
+
+   ```powershell
+   git tag v0.2.0
+   git push origin main v0.2.0
+   ```
+
+GitHub Actions tests, builds the installer and portable exe, and publishes the release.
+
+</details>
 
 ## License
 
 [MIT](LICENSE)
-
----
-
-## راهنمای فارسی
-
-**KeyFlip** متنی رو که با زبان اشتباه کیبورد تایپ کردی درست می‌کنه. مثلاً اگه به‌جای
-«سلام خوبی» نوشتی `sghl o,fd`، متن رو انتخاب کن (یا هیچی انتخاب نکن تا فقط کلمه‌ی آخر درست
-بشه) و **Win+Alt+Space** رو بزن. متن درست می‌شه و زبان کیبورد همون پنجره هم عوض می‌شه.
-
-- فقط یه فایل `exe` کوچیک، بدون نصب. با ویندوز خودش اجرا می‌شه و فقط یه آیکون کنار ساعت داره.
-- موقع بیکاری تقریباً هیچ CPU و رمی مصرف نمی‌کنه.
-- کی‌لاگر نیست: هیچ کلیدی رو ضبط نمی‌کنه و به اینترنت هم وصل نمی‌شه.
-- وقتی بازی یا برنامه‌ی تمام‌صفحه جلوئه، کلید میانبر رو آزاد می‌کنه که به بازی برسه.
-- محتوای کلیپ‌بوردت بعد از تبدیل برمی‌گرده.
-
-تنظیمات (مثل عوض کردن کلید میانبر) توی فایل `%APPDATA%\KeyFlip\config.toml` هست؛ از منوی
-آیکون گزینه‌ی *Open settings* رو بزن. توی پنجره‌هایی که با دسترسی Administrator اجرا شدن
-کار نمی‌کنه (محدودیت امنیتی ویندوز).

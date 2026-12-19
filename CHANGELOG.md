@@ -1,0 +1,17 @@
+# Changelog
+
+Versions follow [Semantic Versioning](https://semver.org).
+
+## [0.1.0] - 2026-12-19
+
+First public release.
+
+- Convert the selected text between Persian and English with one hotkey (Win+Alt+Space).
+- With nothing selected, convert the last word before the cursor.
+- Switch the window's keyboard layout to the right language after converting.
+- Character table built from the Persian and English layouts installed on your PC, for both
+  *Persian (Standard)* and the legacy *Persian* layout.
+- Clipboard restored afterwards; converted text stays out of clipboard history.
+- Hotkey released automatically while a fullscreen app or an excluded program is in front.
+- Tray menu, `config.toml` settings, start with Windows.
+- Installer and portable exe.

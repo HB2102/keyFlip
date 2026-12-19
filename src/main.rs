@@ -43,7 +43,6 @@ use hotkey::Hotkey;
 use layouts::Layouts;
 use tray::{Command, Tray, WM_TRAY};
 
-
 const APP_NAME: &str = "KeyFlip";
 
 struct App {
@@ -383,7 +382,9 @@ fn main() {
     }
 
     let loaded = config::load();
-    if loaded.created || autostart::is_stale() {
+    // The installer passes this: it has its own "Start with Windows" checkbox.
+    let keep_autostart = std::env::args().any(|a| a == "--no-autostart");
+    if (loaded.created && !keep_autostart) || autostart::is_stale() {
         // First run (or the exe was moved): start with Windows by default.
         match autostart::set(true) {
             Ok(()) => log!("autostart enabled"),

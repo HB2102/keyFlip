@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 250" width="720" height="250" role="img" aria-label="The text sghl o,fd is selected, Win+Alt+Space is pressed, and it becomes the Persian text meaning: hello, are you well">
+  <style>
+    text { font-family: "Segoe UI", Tahoma, Arial, sans-serif; }
+    .before { animation: before 6s infinite; }
+    .after  { opacity: 0; animation: after 6s infinite; }
+    .select { animation: select 6s infinite; transform-origin: 40px 0; }
+    .key    { animation: press 6s infinite; }
+    @keyframes before { 0%, 45% { opacity: 1 } 47%, 97% { opacity: 0 } 100% { opacity: 1 } }
+    @keyframes after  { 0%, 45% { opacity: 0 } 47%, 97% { opacity: 1 } 100% { opacity: 0 } }
+    @keyframes select { 0%, 12% { transform: scaleX(0) } 24%, 45% { transform: scaleX(1) } 46%, 100% { transform: scaleX(0) } }
+    @keyframes press  { 0%, 36% { transform: none } 40%, 44% { transform: translateY(4px) } 48%, 100% { transform: none } }
+  </style>
+
+  <rect x="1" y="1" width="718" height="248" rx="14" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+  <circle cx="26" cy="24" r="6" fill="#f87171"/>
+  <circle cx="46" cy="24" r="6" fill="#fbbf24"/>
+  <circle cx="66" cy="24" r="6" fill="#34d399"/>
+
+  <!-- keyboard layout indicator -->
+  <rect x="640" y="12" width="60" height="26" rx="6" fill="#1e293b"/>
+  <text class="before" x="670" y="30" font-size="14" font-weight="600" fill="#cbd5e1" text-anchor="middle">ENG</text>
+  <text class="after" x="670" y="30" font-size="14" font-weight="600" fill="#60a5fa" text-anchor="middle">FAS</text>
+
+  <!-- the text -->
+  <rect class="select" x="40" y="68" width="190" height="58" rx="4" fill="#2563eb" opacity=".75"/>
+  <text class="before" x="48" y="110" font-size="40" fill="#f8fafc" textLength="172" lengthAdjust="spacingAndGlyphs">sghl o,fd</text>
+  <text class="after" x="48" y="110" font-size="40" fill="#f8fafc">سلام خوبی</text>
+
+  <!-- the hotkey -->
+  <g font-size="17" font-weight="600" fill="#e2e8f0" text-anchor="middle">
+    <g class="key"><rect x="196" y="172" width="70" height="42" rx="8" fill="#1e293b" stroke="#475569" stroke-width="2"/><text x="231" y="199">Win</text></g>
+    <text x="282" y="199">+</text>
+    <g class="key"><rect x="298" y="172" width="70" height="42" rx="8" fill="#1e293b" stroke="#475569" stroke-width="2"/><text x="333" y="199">Alt</text></g>
+    <text x="384" y="199">+</text>
+    <g class="key"><rect x="400" y="172" width="124" height="42" rx="8" fill="#1e293b" stroke="#475569" stroke-width="2"/><text x="462" y="199">Space</text></g>
+  </g>
+</svg>
