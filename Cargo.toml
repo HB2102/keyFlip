@@ -1,6 +1,6 @@
 [package]
 name = "keyflip"
-version = "0.3.1"
+version = "0.3.2"
 edition = "2021"
 description = "Fixes text typed with the wrong keyboard layout (Persian <-> English) with one hotkey."
 license = "MIT"

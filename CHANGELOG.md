@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.2] - 2026-12-21
+
+- **GNOME on Wayland:** KeyFlip now also works in GNOME's own search box (the one that opens with the
+  Super key).
+
 ## [0.3.1] - 2026-12-21
 
 Fixes for Linux; the Windows version has not changed.

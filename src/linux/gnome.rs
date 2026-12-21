@@ -14,8 +14,8 @@ use super::clipboard::Clipboard;
 use super::desktop::Input;
 use super::keyboard::Keyboard;
 use super::uinput::{
-    VirtualKeyboard, KEY_F18, KEY_HOME, KEY_INSERT, KEY_LEFTALT, KEY_LEFTCTRL, KEY_LEFTMETA,
-    KEY_LEFTSHIFT, KEY_RIGHT, KEY_SPACE, KEY_TAB, KEY_V,
+    VirtualKeyboard, KEY_C, KEY_F18, KEY_HOME, KEY_INSERT, KEY_LEFT, KEY_LEFTALT,
+    KEY_LEFTCTRL, KEY_LEFTMETA, KEY_LEFTSHIFT, KEY_RIGHT, KEY_SPACE, KEY_TAB, KEY_V,
 };
 use crate::convert::{Direction, Mapping};
 use crate::hotkey::{Hotkey, MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN};
@@ -36,6 +36,10 @@ const COPY_TIMEOUTS: &[Duration] = &[Duration::from_millis(200), Duration::from_
 
 /// How long GNOME may take to notice that the clipboard has changed.
 const CLIPBOARD_TIMEOUT: Duration = Duration::from_millis(500);
+/// How long GNOME may take to switch the layout.
+const SWITCH_TIMEOUT: Duration = Duration::from_millis(500);
+/// More words than the last one can have in GNOME's eyes ("o,fd" has two).
+const SEARCH_WORDS: usize = 20;
 
 /// An entry of GNOME's input source list, e.g. `("xkb", "ir")`.
 type Source = (String, String);
@@ -44,6 +48,8 @@ pub struct Gnome {
     keyboard: VirtualKeyboard,
     /// The user's input sources at the start of the flip, the active one first.
     sources: Vec<Source>,
+    /// The user is in GNOME's overview, so the text is in its search box.
+    searching: bool,
 }
 
 impl Gnome {
@@ -54,7 +60,7 @@ impl Gnome {
                  Install the .deb package or run install.sh again, then log out and back in."
             )
         })?;
-        Ok(Gnome { keyboard, sources: Vec::new() })
+        Ok(Gnome { keyboard, sources: Vec::new(), searching: false })
     }
 
     /// Adds the hotkey to GNOME's shortcuts. Returns false if that failed.
@@ -88,12 +94,18 @@ impl Gnome {
         }
     }
 
-    fn switch_to(&mut self, dir: Direction) -> Result<(), String> {
+    /// The most recently used layout for text converted in this direction.
+    fn target(&self, dir: Direction) -> Option<Source> {
         let wanted: fn(&Source) -> bool = match dir {
             Direction::EnToFa => is_persian,
             Direction::FaToEn => is_english,
         };
-        let Some(presses) = self.sources.iter().position(wanted) else {
+        self.sources.iter().find(|s| wanted(s)).cloned()
+    }
+
+    /// Switches to `target`, given the current order of the input sources.
+    fn switch_to(&mut self, target: Option<Source>, recent: &[Source]) -> Result<(), String> {
+        let Some(presses) = target.and_then(|t| recent.iter().position(|s| *s == t)) else {
             return Err("the other layout is not in GNOME's keyboard settings".into());
         };
         if presses == 0 {
@@ -106,6 +118,20 @@ impl Gnome {
             .ok_or("GNOME has no usable shortcut for switching the layout")?;
         // As with Alt+Tab, each press goes one step back in the recent list.
         self.keyboard.chord(&modifiers, key, presses)
+    }
+
+    /// GNOME's search box knows Ctrl+C and Ctrl+V only with a Latin layout.
+    fn use_english(&mut self) {
+        let english = self.target(Direction::FaToEn);
+        let recent = self.sources.clone();
+        if let Err(e) = self.switch_to(english.clone(), &recent) {
+            log!("could not switch to English for copying: {e}");
+            return;
+        }
+        let deadline = Instant::now() + SWITCH_TIMEOUT;
+        while recent_sources().first() != english.as_ref() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 }
 
@@ -121,6 +147,10 @@ impl Input for Gnome {
             }
             if clipboard.wait_for_command(super::Command::Released as u32, RELEASE_INTERVAL) {
                 self.sources = recent_sources();
+                self.searching = overview_active();
+                if self.searching && self.persian_active() {
+                    self.use_english();
+                }
                 return true;
             }
         }
@@ -128,9 +158,11 @@ impl Input for Gnome {
     }
 
     /// Ctrl+Insert instead of Ctrl+C: we can't tell whether the window is a
-    /// terminal, where Ctrl+C would stop the running program.
+    /// terminal, where Ctrl+C would stop the running program. In the overview it
+    /// isn't, and GNOME's search box doesn't know Ctrl+Insert.
     fn copy(&mut self) -> Result<(), String> {
-        self.keyboard.chord(&[KEY_LEFTCTRL], KEY_INSERT, 1)
+        let key = if self.searching { KEY_C } else { KEY_INSERT };
+        self.keyboard.chord(&[KEY_LEFTCTRL], key, 1)
     }
 
     fn copy_timeouts(&self) -> &'static [Duration] {
@@ -149,6 +181,10 @@ impl Input for Gnome {
     }
 
     fn select_to_line_start(&mut self) -> Result<(), String> {
+        if self.searching {
+            // Home goes to the left end there, which is the wrong one in Persian.
+            return self.keyboard.chord(&[KEY_LEFTCTRL, KEY_LEFTSHIFT], KEY_LEFT, SEARCH_WORDS);
+        }
         self.keyboard.chord(&[KEY_LEFTSHIFT], KEY_HOME, 1)
     }
 
@@ -166,7 +202,14 @@ impl Input for Gnome {
     }
 
     fn finish(&mut self, switch: Option<Direction>) {
-        if let Some(Err(e)) = switch.map(|dir| self.switch_to(dir)) {
+        let target = match switch {
+            Some(dir) => self.target(dir),
+            // Undo `use_english`.
+            None if self.searching && self.persian_active() => self.sources.first().cloned(),
+            None => return,
+        };
+        let recent = if self.searching { recent_sources() } else { self.sources.clone() };
+        if let Err(e) = self.switch_to(target, &recent) {
             log!("could not switch the keyboard layout: {e}");
         }
     }
@@ -187,6 +230,17 @@ fn gsettings(args: &[&str]) -> Option<String> {
             None
         }
     }
+}
+
+/// Whether GNOME's overview with its search box is open.
+fn overview_active() -> bool {
+    let output = Command::new("gdbus")
+        .args(["call", "--session", "--timeout", "1"])
+        .args(["--dest", "org.gnome.Shell", "--object-path", "/org/gnome/Shell"])
+        .args(["--method", "org.freedesktop.DBus.Properties.Get", "org.gnome.Shell", "OverviewActive"])
+        .stderr(Stdio::null())
+        .output();
+    output.is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("true"))
 }
 
 fn add_shortcut(path: &str, name: &str, command: &str, binding: &str) -> bool {
