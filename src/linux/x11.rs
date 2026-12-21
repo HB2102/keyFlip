@@ -103,6 +103,18 @@ impl X {
             xkb::MapPart::KEY_SYMS,
             &xkb::SelectEventsAux::new(),
         )?;
+        // The active layout, but not modifiers: those change with every Shift.
+        self.conn.xkb_select_events(
+            CORE_KEYBOARD,
+            xkb::EventType::from(0u16),
+            xkb::EventType::from(0u16),
+            xkb::MapPart::from(0u8),
+            xkb::MapPart::from(0u8),
+            &xkb::SelectEventsAux::new().state_notify(xkb::SelectEventsAuxStateNotify {
+                affect_state: xkb::StatePart::GROUP_LOCK,
+                state_details: xkb::StatePart::GROUP_LOCK,
+            }),
+        )?;
         self.watch_properties(self.root, true);
         Ok(())
     }

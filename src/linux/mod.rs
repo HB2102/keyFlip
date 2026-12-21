@@ -95,6 +95,8 @@ struct App {
     tray: Tray,
     /// Set in a Wayland session.
     gnome: Option<Gnome>,
+    /// The layout that was active last, not counting others than Persian (X11).
+    persian: Option<u8>,
     /// The focused window, whose fullscreen state we watch.
     active: Window,
     /// We currently receive the hotkey.
@@ -220,11 +222,11 @@ impl App {
         let input: &mut dyn Input = match &mut self.gnome {
             Some(gnome) => gnome,
             None => {
-                x11_input = X11Input::new(&self.x, &self.keyboard, &self.hotkey);
+                x11_input = X11Input::new(&self.x, &self.keyboard, &self.hotkey, self.persian);
                 &mut x11_input
             }
         };
-        desktop::run(input, &mut self.clipboard, &self.keyboard.mapping, &self.config);
+        desktop::run(input, &mut self.clipboard, &self.keyboard, &self.config);
     }
 
     /// Returns false when KeyFlip should exit.
@@ -283,6 +285,12 @@ impl App {
                 self.check_game_mode();
             }
             Event::XkbNewKeyboardNotify(_) | Event::XkbMapNotify(_) => self.layouts_changed = true,
+            Event::XkbStateNotify(e) => {
+                let group = e.locked_group.into();
+                if self.keyboard.is_persian(group) {
+                    self.persian = Some(group);
+                }
+            }
             Event::ClientMessage(e) if e.type_ == atoms.KEYFLIP_COMMAND => {
                 if let Some(command) = Command::from_number(e.data.as_data32()[0]) {
                     return self.handle_command(command);
@@ -409,6 +417,7 @@ fn start(autostarted: bool) -> Result<(), Error> {
     let hotkey = Hotkey::parse_or_default(&loaded.config.hotkey);
     let keyboard = Keyboard::load(&x)?;
     log!("layouts: {}", keyboard.summary());
+    let persian = keyboard::active_group(&x);
     let mut app = App {
         tray: Tray::new(&x, tooltip(&hotkey, false, false)),
         clipboard: Clipboard::new(x.clone()),
@@ -416,6 +425,7 @@ fn start(autostarted: bool) -> Result<(), Error> {
         hotkey,
         keyboard,
         gnome,
+        persian,
         active: NONE,
         registered: false,
         paused: false,

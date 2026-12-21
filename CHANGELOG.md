@@ -2,6 +2,17 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.1] - 2026-12-21
+
+Fixes for Linux; the Windows version has not changed.
+
+- **GNOME on Wayland:** sometimes the text was only selected, but neither converted nor the layout
+  switched. When GNOME was busy for a moment, the app got the copy shortcut without Ctrl. KeyFlip now
+  presses the keys at a slower pace and tries again if the app copies nothing.
+- **Two Persian layouts** (*Persian* and *Persian (Windows)*): KeyFlip now uses the one you used last.
+  Before, it always converted with the first one, and on X11 also switched to it.
+- If nothing could be copied, the log now says so.
+
 ## [0.3.0] - 2026-12-19
 
 - **GNOME on Wayland** (the default on Ubuntu and Fedora). The hotkey becomes a GNOME custom shortcut,

@@ -12,11 +12,12 @@ use std::time::{Duration, Instant};
 
 use super::clipboard::Clipboard;
 use super::desktop::Input;
+use super::keyboard::Keyboard;
 use super::uinput::{
     VirtualKeyboard, KEY_F18, KEY_HOME, KEY_INSERT, KEY_LEFTALT, KEY_LEFTCTRL, KEY_LEFTMETA,
     KEY_LEFTSHIFT, KEY_RIGHT, KEY_SPACE, KEY_TAB, KEY_V,
 };
-use crate::convert::Direction;
+use crate::convert::{Direction, Mapping};
 use crate::hotkey::{Hotkey, MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN};
 use crate::log;
 
@@ -29,11 +30,20 @@ const RELEASED_PATH: &str =
 const RELEASE_TIMEOUT: Duration = Duration::from_millis(1500);
 const RELEASE_INTERVAL: Duration = Duration::from_millis(60);
 
+/// How long to wait for a copy of the user's selection. The second attempt is for
+/// the case that GNOME or the app has missed the first.
+const COPY_TIMEOUTS: &[Duration] = &[Duration::from_millis(200), Duration::from_millis(250)];
+
+/// How long GNOME may take to notice that the clipboard has changed.
+const CLIPBOARD_TIMEOUT: Duration = Duration::from_millis(500);
+
 /// An entry of GNOME's input source list, e.g. `("xkb", "ir")`.
 type Source = (String, String);
 
 pub struct Gnome {
     keyboard: VirtualKeyboard,
+    /// The user's input sources at the start of the flip, the active one first.
+    sources: Vec<Source>,
 }
 
 impl Gnome {
@@ -44,7 +54,7 @@ impl Gnome {
                  Install the .deb package or run install.sh again, then log out and back in."
             )
         })?;
-        Ok(Gnome { keyboard })
+        Ok(Gnome { keyboard, sources: Vec::new() })
     }
 
     /// Adds the hotkey to GNOME's shortcuts. Returns false if that failed.
@@ -83,8 +93,7 @@ impl Gnome {
             Direction::EnToFa => is_persian,
             Direction::FaToEn => is_english,
         };
-        let sources = recent_sources();
-        let Some(presses) = sources.iter().position(wanted) else {
+        let Some(presses) = self.sources.iter().position(wanted) else {
             return Err("the other layout is not in GNOME's keyboard settings".into());
         };
         if presses == 0 {
@@ -111,6 +120,7 @@ impl Input for Gnome {
                 return false;
             }
             if clipboard.wait_for_command(super::Command::Released as u32, RELEASE_INTERVAL) {
+                self.sources = recent_sources();
                 return true;
             }
         }
@@ -123,8 +133,19 @@ impl Input for Gnome {
         self.keyboard.chord(&[KEY_LEFTCTRL], KEY_INSERT, 1)
     }
 
+    fn copy_timeouts(&self) -> &'static [Duration] {
+        COPY_TIMEOUTS
+    }
+
+    /// Not Shift+Insert: terminals and some editors paste the selection then.
     fn paste(&mut self) -> Result<(), String> {
         self.keyboard.chord(&[KEY_LEFTCTRL], KEY_V, 1)
+    }
+
+    /// Wayland apps get the clipboard from GNOME, which hears of ours a little
+    /// later. It then fetches the text itself, to keep it if we should exit.
+    fn wait_for_clipboard(&self, clipboard: &mut Clipboard) {
+        clipboard.wait_for_fetch(CLIPBOARD_TIMEOUT);
     }
 
     fn select_to_line_start(&mut self) -> Result<(), String> {
@@ -135,8 +156,13 @@ impl Input for Gnome {
         self.keyboard.chord(&[KEY_LEFTSHIFT], KEY_RIGHT, chars)
     }
 
+    fn mapping(&self, keyboard: &Keyboard) -> Mapping {
+        let persian = self.sources.iter().find(|s| is_persian(s));
+        keyboard.mapping_of_variant(persian.is_some_and(|(_, id)| id == "ir+winkeys"))
+    }
+
     fn persian_active(&self) -> bool {
-        recent_sources().first().is_some_and(is_persian)
+        self.sources.first().is_some_and(is_persian)
     }
 
     fn finish(&mut self, switch: Option<Direction>) {

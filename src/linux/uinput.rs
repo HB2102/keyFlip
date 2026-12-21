@@ -6,8 +6,14 @@ use std::ffi::{c_int, c_ulong};
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
 use std::os::fd::AsRawFd;
+use std::time::Duration;
 
 const DEVICE: &str = "/dev/uinput";
+
+/// GNOME tells apps which modifiers are held *now*, not when the key was pressed.
+/// If a whole shortcut arrives while it is busy, Ctrl is already up again when it
+/// passes the key on, and the app sees the key alone. So we don't rush.
+const MODIFIER_PAUSE: Duration = Duration::from_millis(20);
 
 /// Key codes from linux/input-event-codes.h.
 pub const KEY_TAB: u16 = 15;
@@ -91,16 +97,23 @@ impl VirtualKeyboard {
 
     /// Holds `modifiers` and taps `key` `times` times.
     pub fn chord(&mut self, modifiers: &[u16], key: u16, times: usize) -> Result<(), String> {
+        self.send(modifiers.iter().map(|&m| (m, true)))?;
+        if !modifiers.is_empty() {
+            std::thread::sleep(MODIFIER_PAUSE);
+        }
+        let taps = self.send((0..times).flat_map(|_| [(key, true), (key, false)]));
+        if !modifiers.is_empty() {
+            std::thread::sleep(MODIFIER_PAUSE);
+        }
+        // Never leave a modifier pressed.
+        self.send(modifiers.iter().rev().map(|&m| (m, false)))?;
+        taps
+    }
+
+    fn send(&mut self, keys: impl Iterator<Item = (u16, bool)>) -> Result<(), String> {
         let mut events = Vec::new();
-        for &m in modifiers {
-            push_key(&mut events, m, true);
-        }
-        for _ in 0..times {
-            push_key(&mut events, key, true);
-            push_key(&mut events, key, false);
-        }
-        for &m in modifiers.iter().rev() {
-            push_key(&mut events, m, false);
+        for (key, down) in keys {
+            push_key(&mut events, key, down);
         }
         self.0.write_all(&events).map_err(|e| format!("cannot simulate keys: {e}"))
     }
@@ -127,8 +140,8 @@ mod tests {
     fn sizes_match_the_kernel() {
         assert_eq!(size_of::<UinputSetup>(), 92); // encoded in UI_DEV_SETUP
         let mut events = Vec::new();
-        push_key(&mut events, KEY_V, true);
+        push_key(&mut events, KEY_SPACE, true);
         assert_eq!(events.len(), 2 * 24);
-        assert_eq!(events[16..24], [1, 0, 47, 0, 1, 0, 0, 0]);
+        assert_eq!(events[16..24], [1, 0, 57, 0, 1, 0, 0, 0]);
     }
 }

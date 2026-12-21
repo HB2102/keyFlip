@@ -53,12 +53,15 @@ pub struct Keyboard {
     /// Key codes of each of the eight modifiers (Shift, Lock, Control, Mod1-5).
     modifiers: Vec<Vec<Keycode>>,
     pub press: Keys,
-    /// Position of the English and Persian layouts in the user's list.
+    /// Position of the English layout in the user's list.
     pub english: Option<u8>,
-    pub persian: Option<u8>,
-    pub mapping: Mapping,
-    /// The mapping was built from the user's layouts.
-    dynamic: bool,
+    /// The Persian layouts. Some people have two, whose keys differ a little.
+    persian: Vec<Persian>,
+}
+
+struct Persian {
+    group: u8,
+    mapping: Mapping,
 }
 
 impl Keyboard {
@@ -74,18 +77,20 @@ impl Keyboard {
 
         // A layout is recognised by its letters.
         let groups = keys.iter().map(|k| k.symbols.len()).max().unwrap_or(0);
-        let find = |letters: &str| {
-            (0..groups).find(|&g| letters.chars().all(|c| keys.iter().any(|k| k.char(g, 0) == Some(c))))
+        let has = |g: usize, letters: &str| {
+            letters.chars().all(|c| keys.iter().any(|k| k.char(g, 0) == Some(c)))
         };
-        let english = find("abcdefghijklmnopqrstuvwxyz");
-        let persian = find("پچگکیشسبلاتنم");
-        let mapping = match (english, persian) {
-            (Some(en), Some(fa)) => dynamic_mapping(&keys, en, fa),
-            _ => Mapping::default(),
-        };
-        // A real Persian layout maps well over 50 keys.
-        let dynamic = mapping.len() >= 30;
-        let mapping = if dynamic { mapping.with_fallbacks() } else { Mapping::persian_standard() };
+        let english = (0..groups).find(|&g| has(g, "abcdefghijklmnopqrstuvwxyz"));
+        let persian = (0..groups)
+            .filter(|&g| has(g, "پچگکیشسبلاتنم"))
+            .map(|g| {
+                let mapping = english.map(|en| dynamic_mapping(&keys, en, g)).unwrap_or_default();
+                // A real Persian layout maps well over 50 keys.
+                let usable = mapping.len() >= 30;
+                let mapping = if usable { mapping.with_fallbacks() } else { Mapping::persian_standard() };
+                Persian { group: g as u8, mapping }
+            })
+            .collect();
 
         let latin = english.unwrap_or(0);
         let code = |symbol: Keysym, usual: Keycode| {
@@ -104,29 +109,46 @@ impl Keyboard {
             modifiers,
             press,
             english: english.map(|g| g as u8),
-            persian: persian.map(|g| g as u8),
-            mapping,
-            dynamic,
+            persian,
         })
     }
 
     /// One line for the log and the About message.
     pub fn summary(&self) -> String {
-        let position = |group: Option<u8>| group.map_or("not found".into(), |g| format!("layout {}", g + 1));
-        format!(
-            "English: {}, Persian: {}, table: {} ({} keys)",
-            position(self.english),
-            position(self.persian),
-            if self.dynamic { "from your layouts" } else { "built-in" },
-            self.mapping.len()
-        )
+        let english = self.english.map_or("not found".into(), |g| format!("layout {}", g + 1));
+        let persian: Vec<String> = self
+            .persian
+            .iter()
+            .map(|p| format!("layout {} ({} keys)", p.group + 1, p.mapping.len()))
+            .collect();
+        let persian = if persian.is_empty() { "not found".into() } else { persian.join(" and ") };
+        format!("English: {english}, Persian: {persian}")
     }
 
-    /// The layout the text should have been typed with.
-    pub fn target(&self, dir: Direction) -> Option<u8> {
-        match dir {
-            Direction::EnToFa => self.persian,
-            Direction::FaToEn => self.english,
+    pub fn is_persian(&self, group: u8) -> bool {
+        self.persian.iter().any(|p| p.group == group)
+    }
+
+    /// The first Persian layout.
+    pub fn first_persian(&self) -> Option<u8> {
+        self.persian.first().map(|p| p.group)
+    }
+
+    /// The table for the Persian layout `group`.
+    pub fn mapping(&self, group: Option<u8>) -> Mapping {
+        let persian = self.persian.iter().find(|p| Some(p.group) == group);
+        persian.map_or_else(Mapping::persian_standard, |p| p.mapping.clone())
+    }
+
+    /// The table for GNOME's "Persian" or "Persian (Windows)", which have the
+    /// letter Peh on different keys.
+    pub fn mapping_of_variant(&self, windows: bool) -> Mapping {
+        let key = if windows { '\\' } else { 'm' };
+        let found = self.persian.iter().find(|p| p.mapping.map_char(key, Direction::EnToFa) == 'پ');
+        match found {
+            Some(persian) => persian.mapping.clone(),
+            None if windows => Mapping::persian_legacy(),
+            None => Mapping::persian_standard(),
         }
     }
 
@@ -358,6 +380,23 @@ mod tests {
         let mapping = dynamic_mapping(&keys, 0, 1);
         assert_eq!(mapping.convert("s 1!", Direction::EnToFa), "س 1!");
         assert_eq!(mapping.len(), 2);
+    }
+
+    #[test]
+    fn each_persian_layout_has_its_own_table() {
+        let table = |peh| Mapping::from_pairs([(peh, 'پ')]);
+        let press = Keys { control: 37, shift: 50, c: 54, v: 55, home: 110, right: 114 };
+        let persian = vec![
+            Persian { group: 1, mapping: table('\\') },
+            Persian { group: 2, mapping: table('m') },
+        ];
+        let mut keyboard = Keyboard { keys: vec![], modifiers: vec![], press, english: Some(0), persian };
+        assert!(keyboard.is_persian(2) && !keyboard.is_persian(0));
+        assert_eq!(keyboard.mapping(Some(2)).convert("m", Direction::EnToFa), "پ");
+        assert_eq!(keyboard.mapping_of_variant(true).convert("\\", Direction::EnToFa), "پ");
+        assert_eq!(keyboard.mapping_of_variant(false).convert("m", Direction::EnToFa), "پ");
+        keyboard.persian.clear();
+        assert_eq!(keyboard.mapping_of_variant(true).convert("m", Direction::EnToFa), "ئ");
     }
 
     #[test]

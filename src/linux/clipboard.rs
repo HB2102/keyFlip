@@ -68,7 +68,7 @@ pub struct Clipboard {
     copied: bool,
     /// The clipboard no longer has the content it had at the last `save`.
     disturbed: bool,
-    /// Another app has fetched what we offer.
+    /// Another app has fetched what we offer since the last `wait_for_fetch`.
     fetched: bool,
     /// Events that arrived during a flip and belong to the main loop.
     deferred: VecDeque<Event>,
@@ -174,9 +174,10 @@ impl Clipboard {
         self.pump(duration, |_, _| None::<()>);
     }
 
-    /// Waits until another app has fetched the offered text.
+    /// Waits until another app fetches the offered text, once per call.
     pub fn wait_for_fetch(&mut self, timeout: Duration) -> bool {
         self.pump(timeout, |this, _| this.fetched.then_some(())).is_some()
+            && std::mem::take(&mut self.fetched)
     }
 
     /// Forgets earlier copies; call right before asking an app to copy.
